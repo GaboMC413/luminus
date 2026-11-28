@@ -89,6 +89,7 @@ export async function GET(request: Request) {
         data: {
           clickCount: { increment: 1 },
           clickedAt: new Date(),
+          lastClickedUrl: targetUrl.slice(0, 500),
         },
       });
     } catch {
