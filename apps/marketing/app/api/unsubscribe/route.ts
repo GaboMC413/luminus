@@ -22,14 +22,20 @@ async function processUnsubscribe(email: string, reason?: string) {
     },
   });
 
-  // 2. Also update marketingConsent in event_guests if present
+  // 2. Also update marketingConsent in event_guests & marketing_contacts if present
   try {
-    await prisma.eventGuest.updateMany({
-      where: { email: cleanEmail },
-      data: { marketingConsent: false },
-    });
+    await Promise.all([
+      prisma.eventGuest.updateMany({
+        where: { email: cleanEmail },
+        data: { marketingConsent: false },
+      }),
+      prisma.marketingContact.updateMany({
+        where: { email: cleanEmail },
+        data: { status: "UNSUBSCRIBED" },
+      }),
+    ]);
   } catch (err) {
-    console.warn("[Unsubscribe API] Could not update EventGuest:", err);
+    console.warn("[Unsubscribe API] Could not update EventGuest/MarketingContact:", err);
   }
 }
 
@@ -41,14 +47,20 @@ async function processResubscribe(email: string) {
     where: { email: cleanEmail },
   });
 
-  // Re-enable marketingConsent in event_guests
+  // Re-enable marketingConsent in event_guests & marketing_contacts
   try {
-    await prisma.eventGuest.updateMany({
-      where: { email: cleanEmail },
-      data: { marketingConsent: true },
-    });
+    await Promise.all([
+      prisma.eventGuest.updateMany({
+        where: { email: cleanEmail },
+        data: { marketingConsent: true },
+      }),
+      prisma.marketingContact.updateMany({
+        where: { email: cleanEmail },
+        data: { status: "ACTIVE" },
+      }),
+    ]);
   } catch (err) {
-    console.warn("[Resubscribe API] Could not update EventGuest:", err);
+    console.warn("[Resubscribe API] Could not update EventGuest/MarketingContact:", err);
   }
 }
 

@@ -232,8 +232,19 @@ export function EmailLogsTab({ emailLogs }: EmailLogsTabProps) {
           <p className="mt-1 text-[14px] text-slate-500">Gestión y control de correos del sistema</p>
         </div>
 
-        {/* Sub-tab selection */}
-        <div className="flex bg-slate-100 p-1 rounded-xl">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <a
+            href="/admin/email-marketing"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-black hover:bg-slate-800 text-white text-xs font-semibold transition"
+          >
+            <span className="material-symbols-rounded text-[16px]">campaign</span>
+            <span>Estudio de Email Marketing</span>
+          </a>
+
+          {/* Sub-tab selection */}
+          <div className="flex bg-slate-100 p-1 rounded-xl">
           <button
             onClick={() => setEmailSubTab("historial")}
             className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer border-none outline-none ${
@@ -254,6 +265,7 @@ export function EmailLogsTab({ emailLogs }: EmailLogsTabProps) {
           >
             Plantillas de Diseño
           </button>
+        </div>
         </div>
       </header>
 

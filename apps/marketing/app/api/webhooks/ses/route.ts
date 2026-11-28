@@ -174,6 +174,10 @@ export async function POST(request: Request) {
               where: { email },
               data: { marketingConsent: false },
             });
+            await prisma.marketingContact.updateMany({
+              where: { email },
+              data: { status: "BOUNCED", bounceReason: `AWS SES ${bounceType} Bounce` },
+            });
           }
         }
       }
@@ -200,6 +204,10 @@ export async function POST(request: Request) {
             await prisma.eventGuest.updateMany({
               where: { email },
               data: { marketingConsent: false },
+            });
+            await prisma.marketingContact.updateMany({
+              where: { email },
+              data: { status: "COMPLAINT", bounceReason: "AWS SES Spam Complaint" },
             });
           }
         }

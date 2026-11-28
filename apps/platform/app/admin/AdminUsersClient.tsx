@@ -29,6 +29,7 @@ import { LogsTab } from "./components/tabs/LogsTab";
 import { SearchesTab } from "./components/tabs/SearchesTab";
 import { SpecialistsTab } from "./components/tabs/SpecialistsTab";
 import { EmailLogsTab } from "./components/tabs/EmailLogsTab";
+import { MarketingTab } from "./components/tabs/MarketingTab";
 import { CategoriesTab } from "./components/tabs/CategoriesTab";
 import { EventsTab } from "./components/tabs/EventsTab";
 import { ContactTab } from "./components/tabs/ContactTab";
@@ -348,6 +349,8 @@ export function AdminUsersClient({
           {activeTab === "contacto" && (
             <ContactTab messages={contactMessages} />
           )}
+
+          {activeTab === "marketing" && <MarketingTab />}
 
           {activeTab === "emails" && <EmailLogsTab emailLogs={emailLogs} />}
 
