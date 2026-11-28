@@ -393,6 +393,7 @@ export type AdminTab =
   | "logs"
   | "busquedas"
   | "publicaciones"
+  | "marketing"
   | "emails"
   | "categorias"
   | "eventos"
