@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -46,6 +46,7 @@ export function EmailMarketingStudio() {
   const [campaignFilter, setCampaignFilter] = useState<"ALL" | "DRAFT" | "COMPLETED">("ALL");
   const [isNewCampaignModalOpen, setIsNewCampaignModalOpen] = useState(openNewParam);
   const [studioError, setStudioError] = useState<string | null>(null);
+  const didAutoSelectInitialCampaignRef = useRef(false);
 
   const loadAudiencesAndFacets = useCallback(async () => {
     const audRes = await fetch("/api/admin/email-marketing/audiences?catalog=1", {
@@ -58,7 +59,8 @@ export function EmailMarketingStudio() {
       if (aData.catalog) setCatalog(aData.catalog);
     } else {
       const errData = await audRes.json().catch(() => ({}));
-      setStudioError(errData.error || `Error al cargar audiencias (HTTP ${audRes.status}).`);
+      const baseMsg = errData.error || `Error al cargar audiencias (HTTP ${audRes.status}).`;
+      setStudioError(errData.errorId ? `${baseMsg} [ID: ${errData.errorId}]` : baseMsg);
     }
   }, []);
 
@@ -68,15 +70,19 @@ export function EmailMarketingStudio() {
       const data = await res.json();
       const list: MarketingCampaignDTO[] = data.campaigns || [];
       setCampaigns(list);
-      if (initialCampaignId && !editingCampaign) {
+      if (initialCampaignId && !didAutoSelectInitialCampaignRef.current) {
         const match = list.find((c) => c.id === initialCampaignId);
-        if (match) setEditingCampaign(match);
+        if (match) {
+          didAutoSelectInitialCampaignRef.current = true;
+          setEditingCampaign(match);
+        }
       }
     } else {
       const errData = await res.json().catch(() => ({}));
-      setStudioError(errData.error || `Error al cargar campañas (HTTP ${res.status}).`);
+      const baseMsg = errData.error || `Error al cargar campañas (HTTP ${res.status}).`;
+      setStudioError(errData.errorId ? `${baseMsg} [ID: ${errData.errorId}]` : baseMsg);
     }
-  }, [initialCampaignId, editingCampaign]);
+  }, [initialCampaignId]);
 
   useEffect(() => {
     loadAudiencesAndFacets();
