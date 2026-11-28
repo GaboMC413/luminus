@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import {
   generateUnsubscribeToken,
@@ -177,5 +179,25 @@ describe("Audience Segmentation Filters", () => {
     expect(notRegisteredWhere.AND).toEqual(
       expect.arrayContaining([{ userId: null }])
     );
+  });
+});
+
+describe("Prisma Enum Migration Alignment", () => {
+  it("latest marketing migration enforces mapped snake_case enum names from schema.prisma", () => {
+    const schemaPath = path.resolve(__dirname, "../../prisma/schema.prisma");
+    const migrationPath = path.resolve(
+      __dirname,
+      "../../prisma/migrations/20261128180000_fix_email_marketing_enum_types/migration.sql"
+    );
+
+    const schema = fs.readFileSync(schemaPath, "utf-8");
+    const migration = fs.readFileSync(migrationPath, "utf-8");
+
+    expect(schema).toContain('@@map("marketing_contact_status")');
+    expect(schema).toContain('@@map("marketing_campaign_status")');
+    expect(migration).toContain('CREATE TYPE "marketing_contact_status"');
+    expect(migration).toContain('CREATE TYPE "marketing_campaign_status"');
+    expect(migration).toContain('TYPE "marketing_contact_status"');
+    expect(migration).toContain('TYPE "marketing_campaign_status"');
   });
 });

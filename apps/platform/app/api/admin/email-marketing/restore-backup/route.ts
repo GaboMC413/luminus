@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { MarketingCampaignStatus, MarketingContactStatus } from "@prisma/client";
 import { requireAdminApi } from "@/lib/admin/requireAdmin";
 import { prisma } from "@/lib/db";
-import { handleApiError } from "@/lib/errors/server-error";
 import { reconcileMarketingContactsFromDb } from "@/lib/marketing/reconcile";
 import { ensureDefaultSmartAudiences, parseAudienceFilters } from "@/lib/marketing/service";
 import { normalizeEmail } from "@/lib/marketing/templates";
@@ -97,9 +96,10 @@ export async function POST(req: Request) {
           description: aud.description ? String(aud.description).trim() : null,
           filters: filters as any,
           isSystem: aud.id === "aud_all",
-          createdAt: aud.createdAt && !Number.isNaN(Date.parse(aud.createdAt))
-            ? new Date(aud.createdAt)
-            : new Date(),
+          createdAt:
+            aud.createdAt && !Number.isNaN(Date.parse(aud.createdAt))
+              ? new Date(aud.createdAt)
+              : new Date(),
         },
         update: {
           name: String(aud.name).trim(),
@@ -120,52 +120,73 @@ export async function POST(req: Request) {
     });
 
     let contactsRestored = 0;
-    const BATCH_SIZE = 100;
+    const BATCH_SIZE = 500;
     for (let i = 0; i < uniqueContacts.length; i += BATCH_SIZE) {
-      const chunk = uniqueContacts.slice(i, i + BATCH_SIZE);
-      await Promise.all(
-        chunk.map(async (c) => {
-          const email = normalizeEmail(String(c.email));
-          const status = mapContactStatus(c);
-          const tags: string[] = Array.isArray(c.tags)
-            ? Array.from(new Set<string>(c.tags.map((t: any) => String(t).trim()).filter(Boolean)))
-            : [];
-          const createdAt =
-            c.createdAt && !Number.isNaN(Date.parse(c.createdAt))
-              ? new Date(c.createdAt)
-              : new Date();
+      const chunk = uniqueContacts.slice(i, i + BATCH_SIZE).map((c) => ({
+        email: normalizeEmail(String(c.email)),
+        first_name: String(c.firstName || "").trim(),
+        last_name: String(c.lastName || "").trim(),
+        country: c.country?.trim() || null,
+        city: c.city?.trim() || null,
+        profession: c.profession?.trim() || null,
+        source: c.source?.trim() || null,
+        tags: Array.isArray(c.tags)
+          ? Array.from(new Set<string>(c.tags.map((t: any) => String(t).trim()).filter(Boolean)))
+          : [],
+        status: mapContactStatus(c),
+        bounce_reason: c.bounceReason?.trim() || null,
+        notes: c.notes?.trim() || null,
+        created_at:
+          c.createdAt && !Number.isNaN(Date.parse(c.createdAt))
+            ? new Date(c.createdAt).toISOString()
+            : new Date().toISOString(),
+      }));
 
-          await prisma.marketingContact.upsert({
-            where: { email },
-            create: {
-              email,
-              firstName: String(c.firstName || "").trim(),
-              lastName: String(c.lastName || "").trim(),
-              country: c.country?.trim() || null,
-              city: c.city?.trim() || null,
-              profession: c.profession?.trim() || null,
-              source: c.source?.trim() || null,
-              tags,
-              status,
-              bounceReason: c.bounceReason?.trim() || null,
-              notes: c.notes?.trim() || null,
-              createdAt,
-            },
-            update: {
-              firstName: String(c.firstName || "").trim(),
-              lastName: String(c.lastName || "").trim(),
-              country: c.country?.trim() || null,
-              city: c.city?.trim() || null,
-              profession: c.profession?.trim() || null,
-              source: c.source?.trim() || null,
-              tags,
-              status,
-              bounceReason: c.bounceReason?.trim() || null,
-              notes: c.notes?.trim() || null,
-            },
-          });
-        })
-      );
+      await prisma.$executeRaw`
+        INSERT INTO marketing_contacts (
+          email, first_name, last_name, country, city, profession, source, tags, status, bounce_reason, notes, created_at, updated_at
+        )
+        SELECT
+          r.email,
+          r.first_name,
+          r.last_name,
+          r.country,
+          r.city,
+          r.profession,
+          r.source,
+          COALESCE(r.tags, ARRAY[]::VARCHAR[]),
+          r.status::"marketing_contact_status",
+          r.bounce_reason,
+          r.notes,
+          r.created_at::timestamptz,
+          NOW()
+        FROM jsonb_to_recordset(${JSON.stringify(chunk)}::jsonb) AS r(
+          email text,
+          first_name text,
+          last_name text,
+          country text,
+          city text,
+          profession text,
+          source text,
+          tags text[],
+          status text,
+          bounce_reason text,
+          notes text,
+          created_at text
+        )
+        ON CONFLICT (email) DO UPDATE SET
+          first_name = CASE WHEN EXCLUDED.first_name <> '' THEN EXCLUDED.first_name ELSE marketing_contacts.first_name END,
+          last_name = CASE WHEN EXCLUDED.last_name <> '' THEN EXCLUDED.last_name ELSE marketing_contacts.last_name END,
+          country = COALESCE(EXCLUDED.country, marketing_contacts.country),
+          city = COALESCE(EXCLUDED.city, marketing_contacts.city),
+          profession = COALESCE(EXCLUDED.profession, marketing_contacts.profession),
+          source = COALESCE(EXCLUDED.source, marketing_contacts.source),
+          tags = EXCLUDED.tags,
+          status = EXCLUDED.status,
+          bounce_reason = COALESCE(EXCLUDED.bounce_reason, marketing_contacts.bounce_reason),
+          notes = COALESCE(EXCLUDED.notes, marketing_contacts.notes),
+          updated_at = NOW()
+      `;
       contactsRestored += chunk.length;
     }
 
@@ -227,10 +248,11 @@ export async function POST(req: Request) {
       message: `Respaldo restaurado: ${contactsRestored} contactos, ${audiencesRestored} audiencias y ${campaignsRestored} campañas.`,
     });
   } catch (error) {
-    return handleApiError(error, {
-      context: "POST /api/admin/email-marketing/restore-backup",
-      message: "No se pudo restaurar el respaldo de marketing.",
-      field: "error",
-    });
+    console.error("[POST /api/admin/email-marketing/restore-backup]", error);
+    const detail = error instanceof Error ? error.message : "Error desconocido";
+    return NextResponse.json(
+      { error: `No se pudo restaurar el respaldo: ${detail}` },
+      { status: 500 }
+    );
   }
 }

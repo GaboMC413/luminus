@@ -49,9 +49,7 @@ export function MarketingTab() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        setSyncMessage(
-          `Base sincronizada: ${data.totalContacts.toLocaleString()} contactos (${data.newContactsCount} nuevos, ${data.unsubscribedCount} desuscritos, ${data.bouncedCount} rebotados).`
-        );
+        setSyncMessage(data.message || "Base de datos y supresiones SES sincronizadas.");
         await loadSummary();
       } else {
         setSyncMessage(data.error || "No se pudo sincronizar la base.");
