@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { InputField } from "@/components/ui/InputField";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
+import type { TurnstileInstance } from "@marsidev/react-turnstile";
 
 export default function ForgotPasswordView() {
   const router = useRouter();
@@ -24,6 +25,7 @@ export default function ForgotPasswordView() {
   const [resending, setResending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const turnstileRef = useRef<TurnstileInstance | undefined>(undefined);
 
   const codeInputRef = useRef<HTMLInputElement>(null);
 
@@ -79,6 +81,8 @@ export default function ForgotPasswordView() {
       setMessage({ text: "No pudimos conectar con el servidor.", type: "error" });
     } finally {
       setLoading(false);
+      setTurnstileToken(null);
+      turnstileRef.current?.reset();
     }
   };
 
@@ -108,6 +112,8 @@ export default function ForgotPasswordView() {
       setMessage({ text: "Error de conexión al reenviar el código.", type: "error" });
     } finally {
       setResending(false);
+      setTurnstileToken(null);
+      turnstileRef.current?.reset();
     }
   };
 
@@ -143,6 +149,8 @@ export default function ForgotPasswordView() {
       setMessage({ text: "No pudimos conectar con el servidor.", type: "error" });
     } finally {
       setLoading(false);
+      setTurnstileToken(null);
+      turnstileRef.current?.reset();
     }
   };
 
@@ -208,6 +216,8 @@ export default function ForgotPasswordView() {
       setMessage({ text: "No pudimos conectar con el servidor.", type: "error" });
     } finally {
       setLoading(false);
+      setTurnstileToken(null);
+      turnstileRef.current?.reset();
     }
   };
 
@@ -277,7 +287,9 @@ export default function ForgotPasswordView() {
                   </Button>
 
                   <TurnstileWidget
+                    ref={turnstileRef}
                     onSuccess={(token) => setTurnstileToken(token)}
+                    onError={() => setTurnstileToken(null)}
                     onExpire={() => setTurnstileToken(null)}
                   />
                 </form>

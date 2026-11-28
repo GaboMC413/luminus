@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { InputField } from "@/components/ui/InputField";
 import { Modal } from "@/components/ui/Modal";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
+import type { TurnstileInstance } from "@marsidev/react-turnstile";
 import { getSafeRedirectUrl } from "@/lib/utils/url";
 import { loginWithFacebook } from "@/lib/auth/facebookSdk";
 import { clearClientUserSessionState } from "@/lib/auth/clientSessionCleanup";
@@ -21,6 +22,7 @@ export default function SignInView() {
   const [reactivateModalOpen, setReactivateModalOpen] = useState(false);
   const [isOauthReactivate, setIsOauthReactivate] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const turnstileRef = useRef<TurnstileInstance | undefined>(undefined);
 
   // Inline verification step state (matches Step 2B of /unirme)
   const [isVerifying, setIsVerifying] = useState(false);
@@ -169,6 +171,8 @@ export default function SignInView() {
       setErrorMessage("No pudimos conectar con el servidor. Intenta de nuevo.");
     } finally {
       setLoading(false);
+      setTurnstileToken(null);
+      turnstileRef.current?.reset();
     }
   };
 
@@ -495,7 +499,9 @@ export default function SignInView() {
                   </Button>
 
                   <TurnstileWidget
+                    ref={turnstileRef}
                     onSuccess={(token) => setTurnstileToken(token)}
+                    onError={() => setTurnstileToken(null)}
                     onExpire={() => setTurnstileToken(null)}
                   />
                 </form>

@@ -1,7 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { POST } from "./route";
 import { prisma } from "@/lib/db";
 import { adminCreateAndConfirmUser, adminDeleteCognitoUser } from "@/lib/auth/cognito-admin";
+import { signUpWithCognito } from "@/lib/auth/cognito-password";
+import { verifyTurnstileToken } from "@/lib/turnstile";
 
 vi.mock("@/lib/db", () => ({
   prisma: {
@@ -21,10 +23,18 @@ vi.mock("@/lib/auth/cognito-admin", () => ({
   adminDeleteCognitoUser: vi.fn(),
 }));
 
-vi.mock("@/lib/auth/cognito-password", () => ({
-  signUpWithCognito: vi.fn(),
-  getCognitoErrorMessage: vi.fn((_err, fallback) => fallback),
-  getCognitoErrorStatus: vi.fn(() => 400),
+vi.mock("@/lib/auth/cognito-password", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/auth/cognito-password")>(
+    "@/lib/auth/cognito-password"
+  );
+  return {
+    ...actual,
+    signUpWithCognito: vi.fn(),
+  };
+});
+
+vi.mock("@/lib/turnstile", () => ({
+  verifyTurnstileToken: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/session", () => ({
@@ -33,14 +43,21 @@ vi.mock("@/lib/auth/session", () => ({
 }));
 
 describe("POST /api/auth/register-v2", () => {
+  const originalEnv = process.env.NODE_ENV;
+
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(verifyTurnstileToken).mockResolvedValue({ success: true });
   });
 
-  const makeReq = (body: any) =>
+  afterEach(() => {
+    vi.stubEnv("NODE_ENV", originalEnv);
+  });
+
+  const makeReq = (body: any, headers?: Record<string, string>) =>
     new Request("http://localhost/api/auth/register-v2", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify(body),
     });
 
@@ -94,5 +111,57 @@ describe("POST /api/auth/register-v2", () => {
         }),
       })
     );
+  });
+
+  it("returns 400 with Turnstile error message and forwards client IP when verification fails", async () => {
+    vi.mocked(verifyTurnstileToken).mockResolvedValueOnce({
+      success: false,
+      error: "La verificación de seguridad anti-bot falló o expiró. Por favor vuelve a intentarlo.",
+    });
+
+    const res = await POST(
+      makeReq(
+        {
+          action: "start_registration",
+          email: "user@luminus.lat",
+          password: "Password123",
+          turnstileToken: "stale-token",
+        },
+        { "x-forwarded-for": "203.0.113.10, 10.0.0.1" }
+      )
+    );
+
+    const data = await res.json();
+    expect(res.status).toBe(400);
+    expect(data.message).toBe(
+      "La verificación de seguridad anti-bot falló o expiró. Por favor vuelve a intentarlo."
+    );
+    expect(verifyTurnstileToken).toHaveBeenCalledWith("stale-token", "203.0.113.10");
+  });
+
+  it("maps AWS SDK v3 errors using error.name when both admin and fallback Cognito fail in production", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.mocked(prisma.user.findUnique).mockResolvedValueOnce(null);
+
+    const adminErr = new Error("Access denied");
+    adminErr.name = "AccessDeniedException";
+    vi.mocked(adminCreateAndConfirmUser).mockRejectedValueOnce(adminErr);
+
+    const fallbackErr = new Error("Password does not conform to policy");
+    fallbackErr.name = "InvalidPasswordException";
+    vi.mocked(signUpWithCognito).mockRejectedValueOnce(fallbackErr);
+
+    const res = await POST(
+      makeReq({
+        action: "start_registration",
+        email: "user@luminus.lat",
+        password: "Password123",
+        turnstileToken: "valid-token",
+      })
+    );
+
+    const data = await res.json();
+    expect(res.status).toBe(400);
+    expect(data.message).toBe("La contrasena no cumple los requisitos de seguridad.");
   });
 });

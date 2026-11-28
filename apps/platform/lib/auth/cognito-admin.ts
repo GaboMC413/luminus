@@ -169,14 +169,20 @@ export async function adminCreateAndConfirmUser(email: string, password: string)
     })
   );
 
-  await client.send(
-    new AdminSetUserPasswordCommand({
-      UserPoolId,
-      Username: normalizedEmail,
-      Password: password,
-      Permanent: true,
-    })
-  );
+  try {
+    await client.send(
+      new AdminSetUserPasswordCommand({
+        UserPoolId,
+        Username: normalizedEmail,
+        Password: password,
+        Permanent: true,
+      })
+    );
+  } catch (err) {
+    // Clean up half-created Cognito user so retries don't hit an orphaned record.
+    await adminDeleteCognitoUser(normalizedEmail);
+    throw err;
+  }
 
   const subAttr = createRes.User?.Attributes?.find((attr) => attr.Name === "sub");
   return subAttr?.Value || createRes.User?.Username || normalizedEmail;
