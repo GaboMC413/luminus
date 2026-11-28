@@ -34,7 +34,8 @@
     "react-avatar-editor": "^15.1.0",
     "react-dom": "^18",
     "stripe": "^23.0.0",
-    "use-places-autocomplete": "^4.0.1"
+    "use-places-autocomplete": "^4.0.1",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.0",
