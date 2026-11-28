@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { InputField } from "@/components/ui/InputField";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
+import type { TurnstileInstance } from "@marsidev/react-turnstile";
 import { VerificationModal } from "@/features/auth/VerificationModal";
 import { PersonalData } from "@/features/auth/registration/PersonalData";
 import { Step1Intro } from "@/features/especialistas/onboarding/components/Step1Intro";
@@ -90,6 +91,7 @@ export default function SpecialistSignUpWizard() {
   const [showPassword, setShowPassword] = useState(false);
   const [authMessage, setAuthMessage] = useState({ text: "", type: "" });
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const turnstileRef = useRef<TurnstileInstance | undefined>(undefined);
   const [verifyModalOpen, setVerifyModalOpen] = useState(false);
   const [verifyEmail, setVerifyEmail] = useState("");
   const [existingAccountEmail, setExistingAccountEmail] = useState<string | null>(null);
@@ -283,6 +285,8 @@ export default function SpecialistSignUpWizard() {
       setAuthMessage({ text: "No pudimos conectar con el servidor.", type: "error" });
     } finally {
       setLoading(false);
+      setTurnstileToken(null);
+      turnstileRef.current?.reset();
     }
   };
 
@@ -534,7 +538,9 @@ export default function SpecialistSignUpWizard() {
                   />
 
                   <TurnstileWidget
+                    ref={turnstileRef}
                     onSuccess={(token) => setTurnstileToken(token)}
+                    onError={() => setTurnstileToken(null)}
                     onExpire={() => setTurnstileToken(null)}
                   />
 

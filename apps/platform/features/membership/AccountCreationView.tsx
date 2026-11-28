@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import type { TurnstileInstance } from "@marsidev/react-turnstile";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { InputField } from "@/components/ui/InputField";
@@ -24,6 +25,7 @@ export default function AccountCreationView() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [emailExists, setEmailExists] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const turnstileRef = useRef<TurnstileInstance | undefined>(undefined);
 
   // Password validation rules
   const hasMinLength = password.length >= 8;
@@ -89,6 +91,11 @@ export default function AccountCreationView() {
       return;
     }
 
+    if (!turnstileToken) {
+      setErrorMessage("Verificando seguridad. Intenta nuevamente en un momento.");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -131,6 +138,8 @@ export default function AccountCreationView() {
       setErrorMessage("Error de conexión al registrar. Revisa tu conexión e intenta de nuevo.");
     } finally {
       setLoading(false);
+      setTurnstileToken(null);
+      turnstileRef.current?.reset();
     }
   };
 
@@ -282,13 +291,15 @@ export default function AccountCreationView() {
                   <Button
                     type="submit"
                     variant="primary"
-                    disabled={loading}
+                    disabled={loading || !turnstileToken}
                   >
                     {loading ? "Creando cuenta..." : "Crear mi cuenta"}
                   </Button>
 
                   <TurnstileWidget
+                    ref={turnstileRef}
                     onSuccess={(token) => setTurnstileToken(token)}
+                    onError={() => setTurnstileToken(null)}
                     onExpire={() => setTurnstileToken(null)}
                   />
                 </form>

@@ -250,40 +250,49 @@ export async function signInWithCognito(email: string, password: string, cognito
   };
 }
 
+function getCognitoErrorCode(error: unknown): string | undefined {
+  if (!error || typeof error !== "object") {
+    return undefined;
+  }
+  const err = error as CognitoError;
+  return err.code ?? err.name;
+}
+
 export function getCognitoErrorMessage(error: unknown, fallback: string) {
   const cognitoError = error as CognitoError;
+  const code = getCognitoErrorCode(error);
 
-  if (cognitoError.code === "UserNotConfirmedException") {
+  if (code === "UserNotConfirmedException") {
     return "Tu cuenta necesita confirmar el correo antes de ingresar.";
   }
 
-  if (cognitoError.code === "NotAuthorizedException" || cognitoError.code === "UserNotFoundException") {
+  if (code === "NotAuthorizedException" || code === "UserNotFoundException") {
     return "Correo o contrasena incorrectos.";
   }
 
-  if (cognitoError.code === "UsernameExistsException") {
+  if (code === "UsernameExistsException") {
     return "Ya existe una cuenta registrada con este correo.";
   }
 
-  if (cognitoError.code === "InvalidPasswordException") {
+  if (code === "InvalidPasswordException") {
     return "La contrasena no cumple los requisitos de seguridad.";
   }
 
-  if (cognitoError.code === "CognitoConfigError") {
+  if (code === "CognitoConfigError") {
     console.error("[Cognito Config Error]: Auth provider not configured for this environment.");
     return "El servicio de autenticación no está disponible temporalmente.";
   }
 
   if (
-    cognitoError.code === "InvalidParameterException" &&
-    (cognitoError.message?.includes("USER_PASSWORD_AUTH") || cognitoError.message?.includes("Auth flow"))
+    code === "InvalidParameterException" &&
+    (cognitoError?.message?.includes("USER_PASSWORD_AUTH") || cognitoError?.message?.includes("Auth flow"))
   ) {
     console.error("[Cognito Auth Flow Error]: USER_PASSWORD_AUTH is not enabled for this client.");
     return "El servicio de autenticación no está disponible temporalmente.";
   }
 
-  if (cognitoError.code === "InvalidParameterException") {
-    console.error("[Cognito InvalidParameterException]:", cognitoError.message);
+  if (code === "InvalidParameterException") {
+    console.error("[Cognito InvalidParameterException]:", cognitoError?.message);
     return "Los datos ingresados no son validos.";
   }
 
@@ -291,7 +300,7 @@ export function getCognitoErrorMessage(error: unknown, fallback: string) {
 }
 
 export function getCognitoErrorStatus(error: unknown, fallbackStatus = 500) {
-  const code = (error as CognitoError).code;
+  const code = getCognitoErrorCode(error);
 
   if (code === "CognitoConfigError") {
     return 500;

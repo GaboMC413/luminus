@@ -7,6 +7,29 @@ import { verifyTurnstileToken } from "@/lib/turnstile";
 
 export const runtime = "nodejs";
 
+function logCognitoFailure(stage: string, error: unknown) {
+  const err = error as {
+    name?: string;
+    code?: string;
+    message?: string;
+    $metadata?: { httpStatusCode?: number };
+  };
+  console.error(`[register-v2] Cognito ${stage} failed:`, {
+    name: err?.name,
+    code: err?.code,
+    message: err?.message,
+    httpStatusCode: err?.$metadata?.httpStatusCode,
+  });
+}
+
+function getClientIp(request: Request): string | undefined {
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    return forwarded.split(",")[0]?.trim() || undefined;
+  }
+  return request.headers.get("x-real-ip")?.trim() || undefined;
+}
+
 export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => null);
@@ -25,7 +48,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: validation.message }, { status: 400 });
     }
 
-    const turnstileResult = await verifyTurnstileToken(body?.turnstileToken);
+    const turnstileResult = await verifyTurnstileToken(body?.turnstileToken, getClientIp(request));
     if (!turnstileResult.success) {
       return NextResponse.json({ message: turnstileResult.error }, { status: 400 });
     }
@@ -62,12 +85,14 @@ export async function POST(request: Request) {
           await adminDeleteCognitoUser(email);
           userSub = await adminCreateAndConfirmUser(email, password);
         } catch (recreateErr: any) {
+          logCognitoFailure("recreate", recreateErr);
           return NextResponse.json(
             { message: getCognitoErrorMessage(recreateErr, "No pudimos crear la cuenta.") },
             { status: getCognitoErrorStatus(recreateErr, 400) }
           );
         }
       } else {
+        logCognitoFailure("adminCreateAndConfirmUser", cognitoErr);
         // If admin creation fails (e.g. IAM permission), fallback to signUpWithCognito + adminConfirmUser
         try {
           const fallbackUser = await signUpWithCognito(email, password);
@@ -84,6 +109,7 @@ export async function POST(request: Request) {
               userSub = retried.userSub;
               await adminConfirmUser(email);
             } catch (retryErr: any) {
+              logCognitoFailure("retrySignUp", retryErr);
               return NextResponse.json(
                 { message: getCognitoErrorMessage(retryErr, "No pudimos crear la cuenta.") },
                 { status: getCognitoErrorStatus(retryErr, 400) }
@@ -93,9 +119,11 @@ export async function POST(request: Request) {
             console.warn("[LOCAL DEV] Bypassing Cognito error in local dev:", fallbackErr?.message || fallbackErr);
             userSub = "local-sub-" + Date.now();
           } else {
+            logCognitoFailure("fallbackSignUp", fallbackErr);
+            const primaryErr = fallbackErr ?? cognitoErr;
             return NextResponse.json(
-              { message: getCognitoErrorMessage(cognitoErr || fallbackErr, "No pudimos crear la cuenta.") },
-              { status: getCognitoErrorStatus(cognitoErr || fallbackErr, 400) }
+              { message: getCognitoErrorMessage(primaryErr, "No pudimos crear la cuenta.") },
+              { status: getCognitoErrorStatus(primaryErr, 400) }
             );
           }
         }
