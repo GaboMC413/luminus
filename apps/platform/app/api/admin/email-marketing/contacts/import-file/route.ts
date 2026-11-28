@@ -32,7 +32,7 @@ export async function POST(req: Request) {
 
     for (const file of files) {
       const buffer = Buffer.from(await file.arrayBuffer());
-      const { items, detectedColumns } = parseSpreadsheetBuffer(buffer, file.name);
+      const { items, detectedColumns } = await parseSpreadsheetBuffer(buffer, file.name);
       detectedColumns.forEach((c) => detectedColumnsSet.add(c));
       if (items.length > 0) {
         allItems.push(...items);

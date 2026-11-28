@@ -1,5 +1,4 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import * as XLSX from "xlsx";
 import {
   generateUnsubscribeToken,
   injectTracking,
@@ -67,16 +66,14 @@ describe("Marketing Templates & Tracking", () => {
 });
 
 describe("Spreadsheet Contact Importer", () => {
-  it("preserves country, city, profession, source, and tags columns", () => {
-    const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.aoa_to_sheet([
-      ["Email", "Nombre", "Apellido", "País", "Ciudad", "Profesión", "Origen", "Etiquetas"],
-      ["doc@luminus.com", "Sofía", "Martínez", "Uruguay", "Montevideo", "Psicóloga", "Meta Ads", "Especialista;Bienestar"],
-    ]);
-    XLSX.utils.book_append_sheet(wb, ws, "Contactos");
-    const buffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  it("preserves country, city, profession, source, and tags columns from CSV", async () => {
+    const csv = [
+      "Email,Nombre,Apellido,País,Ciudad,Profesión,Origen,Etiquetas",
+      'doc@luminus.com,Sofía,Martínez,Uruguay,Montevideo,Psicóloga,Meta Ads,"Especialista;Bienestar"',
+    ].join("\n");
+    const buffer = Buffer.from(csv, "utf8");
 
-    const { items } = parseSpreadsheetBuffer(buffer, "leads.xlsx");
+    const { items } = await parseSpreadsheetBuffer(buffer, "leads.csv");
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({
       email: "doc@luminus.com",
@@ -87,7 +84,7 @@ describe("Spreadsheet Contact Importer", () => {
       profession: "Psicóloga",
       source: "Meta Ads",
     });
-    expect(items[0].tags).toEqual(expect.arrayContaining(["Importación leads.xlsx", "Especialista", "Bienestar"]));
+    expect(items[0].tags).toEqual(expect.arrayContaining(["Importación leads.csv", "Especialista", "Bienestar"]));
   });
 });
 

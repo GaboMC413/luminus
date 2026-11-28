@@ -1,4 +1,4 @@
-import * as XLSX from "xlsx";
+import { readSheet } from "read-excel-file/node";
 
 const EMAIL_ALIASES = ["correo", "email", "e-mail", "mail", "correo electrónico", "correo electronico"];
 const FIRST_NAME_ALIASES = ["nombre", "first name", "firstname", "first_name", "nombre de pila"];
@@ -21,19 +21,72 @@ export interface ParsedContactImportRow {
   notes?: string;
 }
 
-export function parseSpreadsheetBuffer(buffer: Buffer, fileName: string): {
+function parseCsvRows(text: string): string[][] {
+  const clean = text.replace(/^\uFEFF/, "");
+  const rows: string[][] = [];
+  let currentRow: string[] = [];
+  let currentField = "";
+  let inQuotes = false;
+
+  // Auto-detect delimiter from first line (comma vs semicolon)
+  const firstLine = clean.split(/\r?\n/, 1)[0] || "";
+  const delimiter =
+    (firstLine.match(/;/g)?.length || 0) > (firstLine.match(/,/g)?.length || 0) ? ";" : ",";
+
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i];
+    if (inQuotes) {
+      if (ch === '"' && clean[i + 1] === '"') {
+        currentField += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        currentField += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === delimiter) {
+      currentRow.push(currentField);
+      currentField = "";
+    } else if (ch === "\r" || ch === "\n") {
+      if (ch === "\r" && clean[i + 1] === "\n") i++;
+      currentRow.push(currentField);
+      if (currentRow.some((cell) => cell.trim() !== "")) {
+        rows.push(currentRow);
+      }
+      currentRow = [];
+      currentField = "";
+    } else {
+      currentField += ch;
+    }
+  }
+
+  if (currentField.length > 0 || currentRow.length > 0) {
+    currentRow.push(currentField);
+    if (currentRow.some((cell) => cell.trim() !== "")) {
+      rows.push(currentRow);
+    }
+  }
+
+  return rows;
+}
+
+export async function parseSpreadsheetBuffer(
+  buffer: Buffer,
+  fileName: string
+): Promise<{
   items: ParsedContactImportRow[];
   detectedColumns: string[];
-} {
-  const workbook = XLSX.read(buffer, { type: "buffer" });
-  const firstSheetName = workbook.SheetNames[0];
-  if (!firstSheetName) return { items: [], detectedColumns: [] };
+}> {
+  const isCsv = fileName.trim().toLowerCase().endsWith(".csv");
+  const rows: unknown[][] = isCsv
+    ? parseCsvRows(buffer.toString("utf8"))
+    : await readSheet(buffer);
 
-  const sheet = workbook.Sheets[firstSheetName];
-  const rows = XLSX.utils.sheet_to_json<any[]>(sheet, { header: 1 });
   if (rows.length < 2) return { items: [], detectedColumns: [] };
 
-  const headerRow = rows[0].map((cell: any) => String(cell || "").trim().toLowerCase());
+  const headerRow = rows[0].map((cell) => String(cell ?? "").trim().toLowerCase());
   const findCol = (aliases: string[]) => headerRow.findIndex((h) => aliases.includes(h));
 
   const emailIdx = findCol(EMAIL_ALIASES);
@@ -52,16 +105,16 @@ export function parseSpreadsheetBuffer(buffer: Buffer, fileName: string): {
     const row = rows[i];
     if (!row || row.length === 0) continue;
 
-    const rawEmail = String(row[emailIdx] || "").trim().toLowerCase();
+    const rawEmail = String(row[emailIdx] ?? "").trim().toLowerCase();
     if (!rawEmail || !rawEmail.includes("@")) continue;
 
-    const firstName = firstNameIdx !== -1 ? String(row[firstNameIdx] || "").trim() : "";
-    const lastName = lastNameIdx !== -1 ? String(row[lastNameIdx] || "").trim() : "";
-    const country = countryIdx !== -1 ? String(row[countryIdx] || "").trim() : "";
-    const profession = professionIdx !== -1 ? String(row[professionIdx] || "").trim() : "";
-    const source = sourceIdx !== -1 ? String(row[sourceIdx] || "").trim() : "";
-    const city = cityIdx !== -1 ? String(row[cityIdx] || "").trim() : "";
-    const rawTags = tagsIdx !== -1 ? String(row[tagsIdx] || "").trim() : "";
+    const firstName = firstNameIdx !== -1 ? String(row[firstNameIdx] ?? "").trim() : "";
+    const lastName = lastNameIdx !== -1 ? String(row[lastNameIdx] ?? "").trim() : "";
+    const country = countryIdx !== -1 ? String(row[countryIdx] ?? "").trim() : "";
+    const profession = professionIdx !== -1 ? String(row[professionIdx] ?? "").trim() : "";
+    const source = sourceIdx !== -1 ? String(row[sourceIdx] ?? "").trim() : "";
+    const city = cityIdx !== -1 ? String(row[cityIdx] ?? "").trim() : "";
+    const rawTags = tagsIdx !== -1 ? String(row[tagsIdx] ?? "").trim() : "";
 
     const tags = new Set<string>([`Importación ${fileName}`]);
     if (rawTags) {
