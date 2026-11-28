@@ -45,15 +45,20 @@ export function EmailMarketingStudio() {
   const [selectedAnalyticsId, setSelectedAnalyticsId] = useState<string>(initialCampaignId);
   const [campaignFilter, setCampaignFilter] = useState<"ALL" | "DRAFT" | "COMPLETED">("ALL");
   const [isNewCampaignModalOpen, setIsNewCampaignModalOpen] = useState(openNewParam);
+  const [studioError, setStudioError] = useState<string | null>(null);
 
   const loadAudiencesAndFacets = useCallback(async () => {
     const audRes = await fetch("/api/admin/email-marketing/audiences?catalog=1", {
       cache: "no-store",
     });
     if (audRes.ok) {
+      setStudioError(null);
       const aData = await audRes.json();
       setAudiences(aData.audiences || []);
       if (aData.catalog) setCatalog(aData.catalog);
+    } else {
+      const errData = await audRes.json().catch(() => ({}));
+      setStudioError(errData.error || `Error al cargar audiencias (HTTP ${audRes.status}).`);
     }
   }, []);
 
@@ -67,6 +72,9 @@ export function EmailMarketingStudio() {
         const match = list.find((c) => c.id === initialCampaignId);
         if (match) setEditingCampaign(match);
       }
+    } else {
+      const errData = await res.json().catch(() => ({}));
+      setStudioError(errData.error || `Error al cargar campañas (HTTP ${res.status}).`);
     }
   }, [initialCampaignId, editingCampaign]);
 
@@ -183,7 +191,19 @@ export function EmailMarketingStudio() {
       </header>
 
       <main className="max-w-[1440px] mx-auto p-4 sm:p-6 space-y-6">
-        {activeTab === "contacts" && <ContactsManager onContactsChanged={loadAudiencesAndFacets} />}
+        {studioError && (
+          <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
+            {studioError}
+          </div>
+        )}
+        {activeTab === "contacts" && (
+          <ContactsManager
+            onContactsChanged={() => {
+              loadAudiencesAndFacets();
+              loadCampaigns();
+            }}
+          />
+        )}
 
         {activeTab === "audiences" && (
           <AudiencesManager

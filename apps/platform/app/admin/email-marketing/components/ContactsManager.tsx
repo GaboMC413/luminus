@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -12,6 +12,7 @@ import {
   Search,
   Tag,
   Trash2,
+  Upload,
   Users,
   X,
 } from "lucide-react";
@@ -99,6 +100,9 @@ export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
   // Sync DB + SES
   const [syncing, setSyncing] = useState(false);
   const [syncModal, setSyncModal] = useState<SyncResult | null>(null);
+  const [restoringBackup, setRestoringBackup] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const backupInputRef = useRef<HTMLInputElement | null>(null);
 
   const fetchContacts = useCallback(async () => {
     setLoading(true);
@@ -118,12 +122,18 @@ export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
       });
       if (res.ok) {
         const data = await res.json();
+        setApiError(null);
         setContacts(data.contacts || []);
         setCounts(data.counts || { total: 0, active: 0, unsubscribed: 0, bounced: 0, complaint: 0 });
         setFacets(data.facets || { countries: [], sources: [], professions: [], tags: [] });
         setTotalPages(data.pagination?.totalPages || 1);
         setTotalFiltered(data.pagination?.total || 0);
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        setApiError(errData.error || `Error al cargar contactos (HTTP ${res.status}).`);
       }
+    } catch {
+      setApiError("No se pudo conectar con el servidor de marketing.");
     } finally {
       setLoading(false);
     }
@@ -281,7 +291,11 @@ export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
       const res = await fetch("/api/admin/email-marketing/contacts/sync-database", { method: "POST" });
       const data = await res.json();
       if (res.ok && data.success) {
-        setSyncModal(data);
+        if (data.reconcile) {
+          alert(data.message || "Sincronización completada.");
+        } else {
+          setSyncModal(data);
+        }
         await fetchContacts();
         onContactsChanged?.();
       } else {
@@ -289,6 +303,34 @@ export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
       }
     } finally {
       setSyncing(false);
+    }
+  };
+
+  const handleRestoreBackupFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (files.length === 0) return;
+
+    setRestoringBackup(true);
+    try {
+      const formData = new FormData();
+      for (const f of files) {
+        formData.append("files", f);
+      }
+      const res = await fetch("/api/admin/email-marketing/restore-backup", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || "No se pudo restaurar el respaldo.");
+        return;
+      }
+      alert(data.message || "Respaldo restaurado correctamente.");
+      await fetchContacts();
+      onContactsChanged?.();
+    } finally {
+      setRestoringBackup(false);
     }
   };
 
@@ -305,6 +347,19 @@ export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
 
   return (
     <div className="space-y-5">
+      {apiError && (
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
+          {apiError}
+        </div>
+      )}
+      <input
+        ref={backupInputRef}
+        type="file"
+        multiple
+        accept=".json,application/json"
+        onChange={handleRestoreBackupFiles}
+        className="hidden"
+      />
       {/* Top Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
         <div className="flex flex-wrap items-center gap-3 text-xs">
@@ -327,6 +382,16 @@ export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
           >
             <Download className="w-3.5 h-3.5" /> Exportar CSV
           </a>
+          <button
+            type="button"
+            onClick={() => backupInputRef.current?.click()}
+            disabled={restoringBackup}
+            title="Sube contacts.json, audiences.json y campaigns.json desde .local-data/email-marketing"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+          >
+            <Upload className="w-3.5 h-3.5 text-[#2970b7]" />
+            {restoringBackup ? "Restaurando..." : "Restaurar Respaldo JSON"}
+          </button>
           <button
             type="button"
             onClick={() => setIsImportOpen(true)}
