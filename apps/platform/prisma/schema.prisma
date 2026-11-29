@@ -915,3 +915,44 @@ model MarketingCampaign {
   @@map("marketing_campaigns")
 }
 
+model MarketingLink {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title     String   @db.VarChar
+  url       String   @db.VarChar
+  color     String   @default("black") @db.VarChar
+  icon      String?  @db.VarChar
+  sortOrder Int      @default(0) @map("sort_order")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([isActive, sortOrder])
+  @@map("marketing_links")
+}
+
+model AdminNotification {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  type      String    @db.VarChar(64)
+  title     String    @db.VarChar(255)
+  body      String
+  targetTab String    @map("target_tab") @db.VarChar(64)
+  actionUrl String?   @map("action_url") @db.VarChar(255)
+  metadata  Json?
+  readAt    DateTime? @map("read_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([readAt, createdAt])
+  @@index([createdAt])
+  @@map("admin_notifications")
+}
+
+model AdminNotificationRecipient {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email     String   @unique @db.VarChar(255)
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("admin_notification_recipients")
+}
+
+
