@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import {
+  ArrowRight,
   ArrowUpRight,
   Award,
   BookOpen,
@@ -38,6 +39,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { prisma } from "@/lib/db";
+import { getDbEvents } from "@/lib/events";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -95,6 +97,39 @@ const LUCIDE_ICON_MAP: Record<string, LucideIcon> = {
   ShoppingBag,
 };
 
+const MONTH_NAMES_ES = [
+  "ene",
+  "feb",
+  "mar",
+  "abr",
+  "may",
+  "jun",
+  "jul",
+  "ago",
+  "sep",
+  "oct",
+  "nov",
+  "dic",
+];
+
+function formatUpcomingMeta(dateStr?: string | null, timeText?: string | null): string {
+  const cleanTime = timeText
+    ? timeText
+        .replace(/\s*\([^)]*GMT[^)]*\)/gi, "")
+        .replace(/\s*\([^)]*UTC[^)]*\)/gi, "")
+        .trim()
+    : "";
+
+  if (!dateStr) return cleanTime;
+
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return cleanTime;
+
+  const day = d.getDate();
+  const month = MONTH_NAMES_ES[d.getMonth()];
+  return cleanTime ? `${day} ${month} · ${cleanTime}` : `${day} ${month}`;
+}
+
 function resolveHex(raw?: string | null): string {
   if (!raw) return "#000000";
   const trimmed = raw.trim();
@@ -127,21 +162,34 @@ function renderLinkIcon(icon?: string | null) {
 
 export default async function LinksPage() {
   let links: { id: string; title: string; url: string; color: string; icon: string | null }[] = [];
+  let upcomingEvents: any[] = [];
 
   try {
-    links = await prisma.marketingLink.findMany({
-      where: { isActive: true },
-      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-      select: { id: true, title: true, url: true, color: true, icon: true },
-    });
+    const [linksRes, eventsRes] = await Promise.all([
+      prisma.marketingLink.findMany({
+        where: { isActive: true },
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        select: { id: true, title: true, url: true, color: true, icon: true },
+      }),
+      getDbEvents({ type: "upcoming" }),
+    ]);
+
+    links = linksRes;
+    upcomingEvents = Array.isArray(eventsRes)
+      ? [...eventsRes].sort((a, b) => {
+          const dA = a.date ? new Date(a.date).getTime() : 0;
+          const dB = b.date ? new Date(b.date).getTime() : 0;
+          return dA - dB;
+        })
+      : [];
   } catch (error) {
     console.error("[Marketing /links Error]:", error);
   }
 
   return (
     <main className="min-h-screen bg-white flex flex-col">
-      <div className="w-full pt-14 pb-10 px-6 bg-[linear-gradient(180deg,rgba(255,255,255,0.75)_0%,#ffffff_100%),linear-gradient(90deg,#FF7700_0%,#E855C8_33%,#0450FB_66%,#A8C800_100%)]">
-        <div className="w-full max-w-md mx-auto flex flex-col items-center text-center gap-4">
+      <div className="w-full pt-14 pb-8 px-6 bg-[linear-gradient(180deg,rgba(255,255,255,0.75)_0%,#ffffff_100%),linear-gradient(90deg,#FF7700_0%,#E855C8_33%,#0450FB_66%,#A8C800_100%)]">
+        <div className="w-full max-w-md mx-auto flex flex-col items-center text-center">
           <Link href="/" className="transition-transform duration-200 hover:scale-[1.01]">
             <Image
               src="/logo-luminus-black.svg"
@@ -152,13 +200,10 @@ export default async function LinksPage() {
               priority
             />
           </Link>
-          <p className="text-body-medium font-normal text-slate-800 max-w-sm">
-            Una red para conectar, aprender y cuidar tu bienestar
-          </p>
         </div>
       </div>
 
-      <div className="w-full max-w-md mx-auto px-6 pb-16 pt-2 flex-1">
+      <div className="w-full max-w-md mx-auto px-6 pb-16 pt-2 flex-1 flex flex-col gap-10">
         <nav aria-label="Links de LUMINUS" className="w-full flex flex-col gap-3.5">
           {links.map((link) => {
             const isExternal = link.url.startsWith("http://") || link.url.startsWith("https://");
@@ -201,6 +246,82 @@ export default async function LinksPage() {
             );
           })}
         </nav>
+
+        {upcomingEvents.length > 0 && (
+          <section aria-label="Próximos eventos" className="w-full flex flex-col gap-4">
+            <h2 className="text-lg font-semibold text-slate-900 tracking-tight text-center">
+              Próximos eventos
+            </h2>
+
+            <div className="flex flex-col gap-4">
+              {upcomingEvents.map((ev, index) => {
+                const eventSlug = ev.slug || ev.id;
+                const coverUrl = ev.coverUrl || ev.cover_url || "/placeholder-video.jpg";
+                const metaText = formatUpcomingMeta(ev.date, ev.timeText || ev.time_text);
+
+                return (
+                  <div
+                    key={ev.id || index}
+                    className="w-full bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-2xl overflow-hidden transition-colors flex flex-col shadow-none"
+                  >
+                    <Link
+                      href={`/proximasfechas/${eventSlug}`}
+                      className="w-full aspect-video relative overflow-hidden bg-slate-100 block"
+                    >
+                      <Image
+                        src={coverUrl}
+                        alt={ev.title}
+                        fill
+                        className="object-cover object-center"
+                        sizes="(max-width: 640px) 100vw, 448px"
+                        unoptimized
+                      />
+                    </Link>
+
+                    <div className="p-5 flex flex-col gap-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {metaText && (
+                          <span className="text-xs font-semibold text-slate-900">
+                            {metaText}
+                          </span>
+                        )}
+                        <span className="inline-flex items-center px-2.5 py-1 bg-white text-slate-700 rounded-full text-xs font-medium border border-slate-200">
+                          {ev.location || "Estreno en YouTube"}
+                        </span>
+                      </div>
+
+                      <Link href={`/proximasfechas/${eventSlug}`} className="block">
+                        <h3 className="text-lg font-semibold text-slate-900 leading-snug hover:text-black transition-colors">
+                          {ev.title}
+                        </h3>
+                      </Link>
+
+                      {ev.speaker_name && (
+                        <p className="text-sm font-medium text-slate-600">
+                          Con {ev.speaker_name}
+                        </p>
+                      )}
+
+                      <Link
+                        href={`/proximasfechas/${eventSlug}`}
+                        className="mt-1 w-full py-3 px-5 bg-black hover:bg-slate-800 text-white font-normal rounded-2xl text-sm transition-colors flex items-center justify-center gap-2 shadow-none"
+                      >
+                        <span>Inscribirme</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        <footer className="mt-auto pt-4 text-center">
+          <p className="text-sm font-normal text-slate-500">
+            Una red para conectar, aprender y cuidar tu bienestar
+          </p>
+        </footer>
       </div>
     </main>
   );
