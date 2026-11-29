@@ -21,6 +21,7 @@ import {
   HTML_SNIPPET_PRESETS,
   syncPreheaderHtml,
 } from "@/lib/marketing/templates";
+import { encodeHtmlBase64, parseJsonResponse } from "@/lib/marketing/htmlTransport";
 import {
   AudienceBuilderCatalog,
   MarketingAudienceDTO,
@@ -95,12 +96,18 @@ export function CampaignStudioEditor({
           previewText: draft.previewText,
           fromName: draft.fromName,
           fromEmail: draft.fromEmail,
-          htmlContent: draft.htmlContent,
+          htmlContentBase64: encodeHtmlBase64(draft.htmlContent),
           audienceId: draft.audienceId,
           targetTags: draft.targetTags,
         }),
       });
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: any = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = { error: `Error del servidor (HTTP ${res.status}).` };
+      }
       if (!res.ok) {
         alert(data.error || "Error al guardar la campaña.");
         return null;
@@ -135,7 +142,7 @@ export function CampaignStudioEditor({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "duplicate", id: draft.id }),
     });
-    const data = await res.json();
+    const data = await parseJsonResponse<any>(res);
     if (res.ok && data.campaign) {
       onDuplicated(data.campaign);
     }
@@ -171,11 +178,17 @@ export function CampaignStudioEditor({
           previewText: draft.previewText,
           fromName: draft.fromName,
           fromEmail: draft.fromEmail,
-          htmlContent: draft.htmlContent,
+          htmlContentBase64: encodeHtmlBase64(draft.htmlContent),
           campaignId: draft.id.startsWith("new_") ? undefined : draft.id,
         }),
       });
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: any = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = { error: `Error del servidor (HTTP ${res.status}).` };
+      }
       setTestNotice({
         ok: res.ok && data.success,
         msg: res.ok && data.success ? `Enviado (${data.messageId})` : data.error || "Error al enviar prueba",

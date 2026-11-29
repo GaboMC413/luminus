@@ -3,6 +3,7 @@ import { MarketingCampaignStatus, MarketingContactStatus } from "@prisma/client"
 import { requireAdminApi } from "@/lib/admin/requireAdmin";
 import { prisma } from "@/lib/db";
 import { reconcileMarketingContactsFromDb } from "@/lib/marketing/reconcile";
+import { resolveHtmlFromPayload } from "@/lib/marketing/htmlTransport";
 import { ensureDefaultSmartAudiences, parseAudienceFilters } from "@/lib/marketing/service";
 import { normalizeEmail } from "@/lib/marketing/templates";
 
@@ -38,35 +39,56 @@ export async function POST(req: Request) {
   if (auth.response) return auth.response;
 
   try {
-    const formData = await req.formData();
-    const uploadedFiles = [
-      ...(formData.getAll("files") as File[]),
-      ...(formData.getAll("file") as File[]),
-    ].filter((f): f is File => f instanceof File && f.size > 0);
+    const contentType = req.headers.get("content-type") || "";
+    let rawAudiences: any[] = [];
+    let rawContacts: any[] = [];
+    let rawCampaigns: any[] = [];
+    let skipReconcile = false;
 
-    const byName = (name: string) =>
-      uploadedFiles.find((f) => f.name.toLowerCase().includes(name)) ||
-      (formData.get(name) as File | null);
+    if (contentType.includes("application/json")) {
+      const body = await req.json();
+      rawAudiences = Array.isArray(body?.audiences) ? body.audiences : [];
+      rawContacts = Array.isArray(body?.contacts) ? body.contacts : [];
+      rawCampaigns = Array.isArray(body?.campaigns) ? body.campaigns : [];
+      skipReconcile = body?.skipReconcile === true;
+    } else {
+      const formData = await req.formData();
+      const uploadedFiles = [
+        ...(formData.getAll("files") as File[]),
+        ...(formData.getAll("file") as File[]),
+      ].filter((f): f is File => f instanceof File && f.size > 0);
 
-    const audiencesFile = byName("audiences");
-    const contactsFile = byName("contacts");
-    const campaignsFile = byName("campaigns");
+      const byName = (name: string) =>
+        uploadedFiles.find((f) => f.name.toLowerCase().includes(name)) ||
+        (formData.get(name) as File | null);
 
-    if (!audiencesFile && !contactsFile && !campaignsFile) {
+      const audiencesFile = byName("audiences");
+      const contactsFile = byName("contacts");
+      const campaignsFile = byName("campaigns");
+
+      if (!audiencesFile && !contactsFile && !campaignsFile) {
+        return NextResponse.json(
+          {
+            error:
+              "Selecciona al menos uno de los archivos de respaldo (audiences.json, contacts.json o campaigns.json).",
+          },
+          { status: 400 }
+        );
+      }
+
+      [rawAudiences, rawContacts, rawCampaigns] = await Promise.all([
+        parseJsonArrayFile(audiencesFile),
+        parseJsonArrayFile(contactsFile),
+        parseJsonArrayFile(campaignsFile),
+      ]);
+    }
+
+    if (rawAudiences.length === 0 && rawContacts.length === 0 && rawCampaigns.length === 0) {
       return NextResponse.json(
-        {
-          error:
-            "Selecciona al menos uno de los archivos de respaldo (audiences.json, contacts.json o campaigns.json).",
-        },
+        { error: "No se recibieron registros para restaurar." },
         { status: 400 }
       );
     }
-
-    const [rawAudiences, rawContacts, rawCampaigns] = await Promise.all([
-      parseJsonArrayFile(audiencesFile),
-      parseJsonArrayFile(contactsFile),
-      parseJsonArrayFile(campaignsFile),
-    ]);
 
     await ensureDefaultSmartAudiences();
     const allAudiences = await prisma.marketingAudience.findMany({
@@ -120,7 +142,7 @@ export async function POST(req: Request) {
     });
 
     let contactsRestored = 0;
-    const BATCH_SIZE = 500;
+    const BATCH_SIZE = 250;
     for (let i = 0; i < uniqueContacts.length; i += BATCH_SIZE) {
       const chunk = uniqueContacts.slice(i, i + BATCH_SIZE).map((c) => ({
         email: normalizeEmail(String(c.email)),
@@ -193,6 +215,7 @@ export async function POST(req: Request) {
     let campaignsRestored = 0;
     for (const cmp of rawCampaigns) {
       if (!cmp?.id || !cmp?.subject) continue;
+      const htmlContent = resolveHtmlFromPayload(cmp);
       const mappedAudienceId = cmp.audienceId
         ? audienceIdMap.get(String(cmp.audienceId)) || audienceIdMap.get("aud_all") || null
         : audienceIdMap.get("aud_all") || null;
@@ -206,7 +229,7 @@ export async function POST(req: Request) {
           previewText: cmp.previewText ? String(cmp.previewText) : null,
           fromName: String(cmp.fromName || "LUMINUS LATAM").trim(),
           fromEmail: String(cmp.fromEmail || "info@luminuslatam.com").trim(),
-          htmlContent: String(cmp.htmlContent || ""),
+          htmlContent,
           audienceId: mappedAudienceId,
           targetTags: Array.isArray(cmp.targetTags) ? cmp.targetTags.map(String) : [],
           status: mapCampaignStatus(cmp),
@@ -227,7 +250,7 @@ export async function POST(req: Request) {
         update: {
           subject: String(cmp.subject).trim(),
           previewText: cmp.previewText ? String(cmp.previewText) : null,
-          htmlContent: String(cmp.htmlContent || ""),
+          htmlContent,
           audienceId: mappedAudienceId,
           status: mapCampaignStatus(cmp),
           totalRecipients: Number(cmp.totalRecipients || 0),
@@ -238,7 +261,9 @@ export async function POST(req: Request) {
       campaignsRestored++;
     }
 
-    await reconcileMarketingContactsFromDb({ force: true });
+    if (!skipReconcile) {
+      await reconcileMarketingContactsFromDb({ force: true });
+    }
 
     return NextResponse.json({
       success: true,

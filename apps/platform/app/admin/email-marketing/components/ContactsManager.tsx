@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import SelectInput from "@/components/ui/SelectInput";
+import { encodeHtmlBase64, parseJsonResponse } from "@/lib/marketing/htmlTransport";
 import { MarketingContactDTO, MarketingContactStatus } from "@/lib/marketing/types";
 
 interface ContactsManagerProps {
@@ -101,6 +102,7 @@ export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
   const [syncing, setSyncing] = useState(false);
   const [syncModal, setSyncModal] = useState<SyncResult | null>(null);
   const [restoringBackup, setRestoringBackup] = useState(false);
+  const [restoreProgress, setRestoreProgress] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const backupInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -229,7 +231,7 @@ export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
         method: "POST",
         body: formData,
       });
-      const data = await res.json();
+      const data = await parseJsonResponse<any>(res);
       if (res.ok && data.success) {
         alert(`Importación completada: ${data.added} nuevos, ${data.updated} actualizados.`);
         setIsImportOpen(false);
@@ -306,31 +308,112 @@ export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
     }
   };
 
+  const postRestoreChunk = async (payload: Record<string, unknown>) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30_000);
+    try {
+      const res = await fetch("/api/admin/email-marketing/restore-backup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+      const text = await res.text();
+      let data: any = {};
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch {
+        data = { error: `Respuesta inesperada del servidor (HTTP ${res.status}).` };
+      }
+      if (!res.ok) {
+        throw new Error(data.error || `Error HTTP ${res.status} al restaurar respaldo.`);
+      }
+      return data;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
   const handleRestoreBackupFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     e.target.value = "";
     if (files.length === 0) return;
 
     setRestoringBackup(true);
+    setRestoreProgress("Leyendo archivos...");
     try {
-      const formData = new FormData();
+      let audiences: any[] = [];
+      let campaigns: any[] = [];
+      let contacts: any[] = [];
+
       for (const f of files) {
-        formData.append("files", f);
+        const parsed = JSON.parse(await f.text());
+        if (!Array.isArray(parsed)) {
+          throw new Error(`El archivo ${f.name} no contiene un arreglo JSON válido.`);
+        }
+        const lower = f.name.toLowerCase();
+        if (lower.includes("audience")) audiences = parsed;
+        else if (lower.includes("campaign")) campaigns = parsed;
+        else if (lower.includes("contact")) contacts = parsed;
       }
-      const res = await fetch("/api/admin/email-marketing/restore-backup", {
-        method: "POST",
-        body: formData,
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        alert(data.error || "No se pudo restaurar el respaldo.");
-        return;
+
+      if (audiences.length === 0 && campaigns.length === 0 && contacts.length === 0) {
+        throw new Error("No se encontraron registros en los archivos seleccionados.");
       }
-      alert(data.message || "Respaldo restaurado correctamente.");
+
+      let audiencesRestored = 0;
+      let campaignsRestored = 0;
+      let contactsRestored = 0;
+
+      if (audiences.length > 0 || campaigns.length > 0) {
+        setRestoreProgress(
+          `Restaurando ${audiences.length} audiencias y ${campaigns.length} campañas...`
+        );
+        const metaRes = await postRestoreChunk({
+          audiences,
+          campaigns: campaigns.map(({ htmlContent, ...rest }) => ({
+            ...rest,
+            ...(typeof htmlContent === "string"
+              ? { htmlContentBase64: encodeHtmlBase64(htmlContent) }
+              : {}),
+          })),
+          skipReconcile: contacts.length > 0,
+        });
+        audiencesRestored = metaRes.audiencesRestored || 0;
+        campaignsRestored = metaRes.campaignsRestored || 0;
+      }
+
+      if (contacts.length > 0) {
+        const CHUNK_SIZE = 250;
+        for (let i = 0; i < contacts.length; i += CHUNK_SIZE) {
+          const chunk = contacts.slice(i, i + CHUNK_SIZE);
+          const isLast = i + CHUNK_SIZE >= contacts.length;
+          const pct = Math.round(((i + chunk.length) / contacts.length) * 100);
+          setRestoreProgress(
+            `Restaurando ${(i + chunk.length).toLocaleString()} / ${contacts.length.toLocaleString()} contactos (${pct}%)...`
+          );
+          const res = await postRestoreChunk({
+            contacts: chunk,
+            skipReconcile: !isLast,
+          });
+          contactsRestored += res.contactsRestored || chunk.length;
+        }
+      }
+
+      alert(
+        `Respaldo restaurado: ${contactsRestored.toLocaleString()} contactos, ${audiencesRestored} audiencias y ${campaignsRestored} campañas.`
+      );
       await fetchContacts();
       onContactsChanged?.();
+    } catch (err: any) {
+      const msg =
+        err?.name === "AbortError"
+          ? "La solicitud tardó demasiado. Intenta nuevamente."
+          : err?.message || "No se pudo restaurar el respaldo.";
+      alert(msg);
     } finally {
       setRestoringBackup(false);
+      setRestoreProgress(null);
     }
   };
 
@@ -350,6 +433,12 @@ export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
       {apiError && (
         <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
           {apiError}
+        </div>
+      )}
+      {restoreProgress && (
+        <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-[#2970b7] text-xs font-semibold flex items-center gap-2">
+          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+          <span>{restoreProgress}</span>
         </div>
       )}
       <input
@@ -390,7 +479,7 @@ export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
           >
             <Upload className="w-3.5 h-3.5 text-[#2970b7]" />
-            {restoringBackup ? "Restaurando..." : "Restaurar Respaldo JSON"}
+            {restoringBackup ? restoreProgress || "Restaurando..." : "Restaurar Respaldo JSON"}
           </button>
           <button
             type="button"
