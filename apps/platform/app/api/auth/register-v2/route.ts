@@ -180,6 +180,15 @@ export async function POST(request: Request) {
       console.error("Failed to log USER_CREATED activity:", logErr);
     }
 
+    const { notifyAdmin } = await import("@/lib/admin/notifications");
+    await notifyAdmin({
+      type: "user_registered",
+      title: "Nuevo usuario registrado",
+      body: `${user.email} se registró (${selectedPlan}).`,
+      targetTab: "usuarios",
+      metadata: { userId: user.id, email: user.email, plan: selectedPlan },
+    });
+
     return NextResponse.json({
       success: true,
       requiresVerification: false,

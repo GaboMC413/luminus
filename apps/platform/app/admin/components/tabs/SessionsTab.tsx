@@ -1,13 +1,16 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ArrowLeft, CalendarX2 } from "lucide-react";
 import { AdminIntroSession, AdminTab, AdminUser } from "../../types";
 import { InputField } from "@/components/ui/InputField";
 import { SelectInput } from "@/components/ui/SelectInput";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { formatShortTime } from "../../utils";
-import { AdminBadge, AdminCard, AdminDetailRow } from "../AdminDesignSystem";
+import { AdminBadge, AdminCard, AdminDetailRow, AdminPageHeader, AdminPageShell } from "../AdminDesignSystem";
+import { useAdminFeedback } from "../AdminFeedbackProvider";
 
 interface SessionsTabProps {
   sessions: AdminIntroSession[];
@@ -62,12 +65,12 @@ export function SessionsTab({
   setSelectedSpecialistUserId,
   setSpecialistSubTab,
 }: SessionsTabProps) {
+  const { notify } = useAdminFeedback();
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [showMobileDetail, setShowMobileDetail] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
-  const [actionMessage, setActionMessage] = useState("");
 
   const counts = useMemo(() => {
     const allFeedbacks = sessions.flatMap((s) => s.feedbacks || []);
@@ -129,7 +132,6 @@ export function SessionsTab({
   async function handleAdminCancelSession() {
     if (!selectedSession || isCancelling) return;
     setIsCancelling(true);
-    setActionMessage("");
     try {
       const res = await fetch("/api/admin/sessions", {
         method: "PATCH",
@@ -138,7 +140,11 @@ export function SessionsTab({
       });
       const data = await res.json();
       if (!res.ok) {
-        setActionMessage(data.message || "No se pudo cancelar la sesión.");
+        notify({
+          type: "error",
+          title: "Error al cancelar sesión",
+          message: data.message || "No se pudo cancelar la sesión.",
+        });
         return;
       }
       if (data.session) {
@@ -146,50 +152,39 @@ export function SessionsTab({
           prev.map((item) => (item.id === selectedSession.id ? data.session : item))
         );
       }
-      setActionMessage("Sesión cancelada y sala liberada correctamente.");
+      notify({
+        type: "success",
+        title: "Sesión cancelada",
+        message: "Sesión cancelada y sala liberada correctamente.",
+      });
       setShowCancelModal(false);
     } catch {
-      setActionMessage("Error de conexión al cancelar la sesión.");
+      notify({
+        type: "error",
+        title: "Error de conexión",
+        message: "Error de conexión al cancelar la sesión.",
+      });
     } finally {
       setIsCancelling(false);
     }
   }
 
   return (
-    <div className="w-full p-6 md:p-8 h-[calc(100vh-64px)] overflow-hidden flex flex-col box-border gap-4">
-      {/* Header + Summary Counters */}
-      <div className="flex flex-wrap items-center justify-between gap-4 shrink-0">
-        <div>
-          <h1 className="text-[28px] font-bold leading-tight font-jakarta text-slate-900">
-            Sesiones Introductorias
-          </h1>
-          <p className="mt-0.5 text-[14px] text-slate-500 font-sans">
-            Supervisión de solicitudes, salas Whereby y aceptación de condiciones (15 min).
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 text-xs font-semibold bg-white border border-slate-200/80 rounded-xl px-3.5 py-2 flex-wrap">
-          <span className="text-slate-500">Total:</span>
-          <span className="font-bold text-slate-900">{counts.all}</span>
-          <span className="text-slate-300">|</span>
-          <span className="text-amber-700">Pendientes: {counts.pending}</span>
-          <span className="text-slate-300">|</span>
-          <span className="text-emerald-700">Confirmadas: {counts.accepted}</span>
-          <span className="text-slate-300">|</span>
-          <span className="text-slate-500">Rechazadas: {counts.declined}</span>
-          <span className="text-slate-300">|</span>
-          <span className="text-rose-700">Canceladas: {counts.cancelled}</span>
-          <span className="text-slate-300">|</span>
-          <span className="text-slate-700">
-            Sintonía+: {counts.positivePct !== null ? `${counts.positivePct}%` : "-"}
-          </span>
-          <span className="text-slate-300">|</span>
-          <span className="text-slate-500">No-show: {counts.noShows}</span>
-        </div>
-      </div>
+    <AdminPageShell mode="split">
+      <AdminPageHeader
+        title="Sesiones Introductorias"
+        actions={
+          <div className="flex items-center gap-3 text-meta text-slate-600">
+            <span>Total <strong className="text-slate-900">{counts.all}</strong></span>
+            <span>Pendientes <strong className="text-amber-700">{counts.pending}</strong></span>
+            <span>Confirmadas <strong className="text-emerald-700">{counts.accepted}</strong></span>
+            <span>Sintonía+ <strong className="text-slate-900">{counts.positivePct !== null ? `${counts.positivePct}%` : "-"}</strong></span>
+          </div>
+        }
+      />
 
       {/* Master-Detail Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.6fr] gap-6 items-start flex-1 min-h-0">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(340px,1fr)_1.55fr] gap-5 items-stretch flex-1 min-h-0">
         {/* Left: Sessions List */}
         <AdminCard
           className={`${showMobileDetail ? "hidden lg:flex" : "flex"} flex-col min-w-0 h-full overflow-hidden`}
@@ -229,9 +224,7 @@ export function SessionsTab({
           <div className="divide-y divide-slate-100 flex-1 overflow-y-auto min-h-0">
             {filteredSessions.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 text-slate-400">
-                <span className="material-symbols-rounded text-[44px] mb-2 text-slate-300">
-                  event_busy
-                </span>
+                <CalendarX2 className="w-11 h-11 mb-2 text-slate-300" />
                 <p className="text-sm font-medium">No se encontraron sesiones.</p>
               </div>
             ) : (
@@ -243,29 +236,26 @@ export function SessionsTab({
                     type="button"
                     onClick={() => {
                       setSelectedSessionId(s.id);
-                      setActionMessage("");
                       setShowMobileDetail(true);
                     }}
-                    className={`grid w-full grid-cols-[44%_30%_26%] items-center px-4 py-3.5 text-left text-[13px] transition outline-none cursor-pointer border-y-0 border-r-0 ${
-                      active
-                        ? "bg-slate-100/90 font-semibold border-l-4 border-slate-900"
-                        : "bg-white border-l-4 border-transparent hover:bg-slate-50"
+                    className={`grid w-full grid-cols-[44%_30%_26%] items-center px-4 py-3 text-left transition-colors outline-none cursor-pointer border-none ${
+                      active ? "bg-slate-100" : "bg-white hover:bg-slate-50"
                     }`}
                   >
                     <span className="min-w-0 pr-2">
-                      <span className="block truncate font-semibold text-slate-900">
+                      <span className="block truncate text-label font-semibold text-slate-900">
                         {s.requester.name}
                       </span>
-                      <span className="block truncate text-[11.5px] text-slate-500">
+                      <span className="block truncate text-meta text-slate-500">
                         → {s.specialist.name}
                       </span>
                     </span>
 
                     <span className="min-w-0 pr-2">
-                      <span className="block text-xs font-semibold text-slate-800">
+                      <span className="block text-label font-semibold text-slate-800">
                         {s.scheduledDate}
                       </span>
-                      <span className="block text-[11px] text-slate-500">
+                      <span className="block text-meta text-slate-500">
                         {s.startTime} - {s.endTime}
                       </span>
                     </span>
@@ -289,7 +279,7 @@ export function SessionsTab({
                 onClick={() => setShowMobileDetail(false)}
                 className="flex items-center gap-2 text-xs font-bold text-white hover:text-slate-200 cursor-pointer bg-transparent border-none"
               >
-                <span className="material-symbols-rounded text-[18px]">arrow_back</span>
+                <ArrowLeft className="w-[18px] h-[18px]" />
                 <span>Volver a sesiones</span>
               </button>
             </div>
@@ -324,12 +314,6 @@ export function SessionsTab({
                   </button>
                 )}
               </div>
-
-              {actionMessage && (
-                <p className="mt-3 text-xs font-semibold px-3 py-2 rounded-xl bg-slate-100 text-slate-800">
-                  {actionMessage}
-                </p>
-              )}
             </div>
 
             <div className="p-6 flex flex-col gap-6 flex-1 overflow-y-auto min-h-0 text-sm">
@@ -417,7 +401,7 @@ export function SessionsTab({
                           href={selectedSession.meetingLink}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-indigo-600 hover:underline text-xs"
+                          className="text-slate-900 underline text-label"
                         >
                           {selectedSession.meetingLink}
                         </a>
@@ -434,7 +418,7 @@ export function SessionsTab({
                           href={selectedSession.hostMeetingLink}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-indigo-600 hover:underline text-xs"
+                          className="text-slate-900 underline text-label"
                         >
                           {selectedSession.hostMeetingLink}
                         </a>
@@ -577,6 +561,6 @@ export function SessionsTab({
           </p>
         </Modal>
       )}
-    </div>
+    </AdminPageShell>
   );
 }

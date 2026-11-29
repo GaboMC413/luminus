@@ -113,27 +113,27 @@ export function CookieConsentBanner() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={() => setShowModal(true)}
-                className="text-xs font-medium text-slate-600 hover:text-slate-900 underline underline-offset-2 transition-colors py-1.5"
+                className="text-xs font-medium text-slate-600 hover:text-slate-900 underline underline-offset-2 transition-colors py-2 text-left self-start sm:self-auto"
               >
                 Personalizar
               </button>
 
-              <div className="flex items-center gap-2 ml-auto">
+              <div className="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
                 <button
                   type="button"
                   onClick={handleOnlyNecessary}
-                  className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                  className="flex-1 sm:flex-initial min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
                 >
                   Solo necesarias
                 </button>
                 <button
                   type="button"
                   onClick={handleAcceptAll}
-                  className="px-4 py-2 rounded-xl bg-slate-900 text-xs font-medium text-white hover:bg-slate-800 transition-colors"
+                  className="flex-1 sm:flex-initial min-h-[40px] px-4 py-2 rounded-xl bg-slate-900 text-xs font-medium text-white hover:bg-slate-800 transition-colors whitespace-nowrap"
                 >
                   Aceptar
                 </button>

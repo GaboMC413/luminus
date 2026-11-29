@@ -148,6 +148,28 @@ export async function POST(request: Request) {
         if (subId) {
           const sub = await stripe.subscriptions.retrieve(subId);
           await syncSubscriptionState(prisma, sub);
+
+          if ((invoice.amount_paid ?? 0) > 0) {
+            const customerId =
+              typeof sub.customer === "string" ? sub.customer : sub.customer?.id || null;
+            const paidUser = await findUserForSubscription(prisma, customerId, sub.id, sub.metadata);
+            const { notifyAdmin } = await import("@/lib/admin/notifications");
+            const amount = ((invoice.amount_paid ?? 0) / 100).toFixed(2);
+            const currency = (invoice.currency || "usd").toUpperCase();
+            const displayUser = paidUser?.profile?.fullName || paidUser?.email || invoice.customer_email || "Usuario";
+            await notifyAdmin({
+              type: "subscription_paid",
+              title: "Nuevo pago de suscripción",
+              body: `${displayUser} pagó ${amount} ${currency}.`,
+              targetTab: "suscripciones",
+              metadata: {
+                userId: paidUser?.id ?? null,
+                email: paidUser?.email ?? invoice.customer_email ?? null,
+                amountPaid: invoice.amount_paid,
+                currency,
+              },
+            });
+          }
         }
         break;
       }

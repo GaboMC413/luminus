@@ -1,12 +1,14 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { ReceiptText } from "lucide-react";
 import { AdminLog } from "../../types";
 import { InputField } from "@/components/ui/InputField";
 import { SelectInput } from "@/components/ui/SelectInput";
 import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { getActionBadge, renderLogDetails, formatShortTime, getPresetStartDate, fieldValue } from "../../utils";
-import { AdminCard } from "../AdminDesignSystem";
+import { AdminCard, AdminPageHeader, AdminPageShell } from "../AdminDesignSystem";
 
 interface LogsTabProps {
   logs: AdminLog[];
@@ -21,7 +23,6 @@ export function LogsTab({ logs }: LogsTabProps) {
 
   const filteredLogs = useMemo(() => {
     return logs.filter((log) => {
-      // 1. Text filter
       if (logSearch.trim()) {
         const query = logSearch.trim().toLowerCase();
         const full = log.user.profile.fullName || `${log.user.profile.firstName} ${log.user.profile.lastName}`;
@@ -33,12 +34,10 @@ export function LogsTab({ logs }: LogsTabProps) {
         if (!matchUser && !matchDetails) return false;
       }
 
-      // 2. Action filter
       if (logAction !== "all" && log.action !== logAction) {
         return false;
       }
 
-      // 3. Date filter
       const createdAt = new Date(log.createdAt);
       if (logDatePreset !== "all") {
         if (logDatePreset === "custom") {
@@ -70,27 +69,29 @@ export function LogsTab({ logs }: LogsTabProps) {
     logEndDate !== "";
 
   return (
-    <div className="mx-auto flex max-w-[1350px] flex-col gap-6 px-6 py-8">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-bold leading-tight font-jakarta">Historial de Acciones</h1>
-          <p className="mt-1 text-[14px] text-slate-500">{filteredLogs.length} acciones registradas</p>
-        </div>
-      </header>
+    <AdminPageShell mode="scroll">
+      <AdminPageHeader
+        title="Historial de Acciones"
+        actions={
+          <span className="text-meta text-slate-500">
+            {filteredLogs.length} acciones
+          </span>
+        }
+      />
 
-      {/* Filter Toolbar */}
-      <AdminCard className="p-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex-1 min-w-[240px]">
+      <AdminCard>
+        {/* Integrated Filter Toolbar */}
+        <div className="p-3.5 border-b border-slate-200/80 bg-white flex flex-wrap items-center gap-2.5">
+          <div className="flex-1 min-w-56">
             <InputField
               value={logSearch}
               onChange={(e) => setLogSearch(e.target.value)}
-              placeholder="Buscar por usuario, email o detalles de acción..."
-              className="!w-full !h-10 text-xs"
+              placeholder="Buscar por usuario, email o detalles"
+              className="!h-10"
             />
           </div>
 
-          <div className="min-w-[170px]">
+          <div className="min-w-44">
             <SelectInput
               value={logAction}
               options={[
@@ -116,7 +117,7 @@ export function LogsTab({ logs }: LogsTabProps) {
             />
           </div>
 
-          <div className="min-w-[160px]">
+          <div className="min-w-40">
             <SelectInput
               value={logDatePreset}
               options={[
@@ -135,20 +136,20 @@ export function LogsTab({ logs }: LogsTabProps) {
 
           {logDatePreset === "custom" && (
             <>
-              <div className="w-[130px]">
+              <div className="w-36">
                 <InputField
                   type="date"
                   value={logStartDate}
                   onChange={(e) => setLogStartDate(e.target.value)}
-                  className="!h-10 text-xs"
+                  className="!h-10"
                 />
               </div>
-              <div className="w-[130px]">
+              <div className="w-36">
                 <InputField
                   type="date"
                   value={logEndDate}
                   onChange={(e) => setLogEndDate(e.target.value)}
-                  className="!h-10 text-xs"
+                  className="!h-10"
                 />
               </div>
             </>
@@ -157,7 +158,8 @@ export function LogsTab({ logs }: LogsTabProps) {
           {hasActiveFilters && (
             <Button
               type="button"
-              variant="small"
+              variant="soft"
+              size="sm"
               onClick={() => {
                 setLogSearch("");
                 setLogAction("all");
@@ -165,38 +167,32 @@ export function LogsTab({ logs }: LogsTabProps) {
                 setLogStartDate("");
                 setLogEndDate("");
               }}
-              className="!h-10 shrink-0 text-xs font-semibold"
             >
-              Limpiar filtros
+              Limpiar
             </Button>
           )}
         </div>
-      </AdminCard>
 
-      {/* Table Card */}
-      <AdminCard>
-        <div className="grid grid-cols-[1.5fr_1.2fr_2fr_180px] border-b border-slate-200/80 bg-slate-50/80 px-4 py-3 text-[11.5px] font-bold uppercase tracking-wider text-slate-500">
+        <div className="grid grid-cols-[1.5fr_1.2fr_2fr_170px] border-b border-slate-200/80 bg-slate-50/80 px-4 py-2.5 text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500">
           <span>Usuario</span>
           <span>Acción</span>
           <span>Detalles</span>
           <span>Fecha y Hora</span>
         </div>
+
         <div className="max-h-[680px] overflow-y-auto divide-y divide-slate-100">
           {filteredLogs.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 text-slate-400">
-              <span className="material-symbols-rounded text-[48px] mb-3 text-slate-300">
-                receipt_long
-              </span>
-              <p className="text-sm font-medium">No se encontraron registros de acciones.</p>
-            </div>
+            <EmptyState
+              icon={<ReceiptText className="w-5 h-5" />}
+              title="Sin registros"
+            />
           ) : (
             filteredLogs.map((log) => (
               <div
                 key={log.id}
-                className="grid w-full grid-cols-[1.5fr_1.2fr_2fr_180px] items-center px-4 py-3.5 text-left text-[14px] transition hover:bg-slate-50 bg-white"
+                className="grid w-full grid-cols-[1.5fr_1.2fr_2fr_170px] items-center px-4 py-3 text-left transition-colors hover:bg-slate-50 bg-white"
               >
-                {/* User */}
-                <span className="flex min-w-0 items-center gap-3">
+                <span className="flex min-w-0 items-center gap-3 pr-2">
                   {log.user.profile.avatarUrl ? (
                     <img
                       src={log.user.profile.avatarUrl}
@@ -204,39 +200,36 @@ export function LogsTab({ logs }: LogsTabProps) {
                       className="h-9 w-9 rounded-xl object-cover shrink-0"
                     />
                   ) : (
-                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-[13px] font-bold text-slate-600 uppercase shrink-0">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-label font-bold text-slate-600 uppercase shrink-0">
                       {(log.user.profile.fullName || log.user.email).slice(0, 1).toUpperCase()}
                     </span>
                   )}
                   <span className="min-w-0">
-                    <span className="block truncate font-bold text-slate-900">
+                    <span className="block truncate text-label font-semibold text-slate-900">
                       {fieldValue(
                         log.user.profile.fullName ||
                           `${log.user.profile.firstName} ${log.user.profile.lastName}`
                       )}
                     </span>
-                    <span className="block truncate text-[12px] text-slate-500">{log.user.email}</span>
+                    <span className="block truncate text-meta text-slate-500">{log.user.email}</span>
                   </span>
                 </span>
 
-                {/* Action */}
                 <span>{getActionBadge(log.action)}</span>
 
-                {/* Details */}
                 <span
-                  className="text-slate-600 font-medium truncate pr-4 text-xs"
+                  className="text-slate-600 truncate pr-4 text-meta"
                   title={renderLogDetails(log.action, log.details)}
                 >
                   {renderLogDetails(log.action, log.details)}
                 </span>
 
-                {/* Date */}
-                <span className="text-slate-500 font-sans text-xs">{formatShortTime(log.createdAt)}</span>
+                <span className="text-slate-500 text-meta">{formatShortTime(log.createdAt)}</span>
               </div>
             ))
           )}
         </div>
       </AdminCard>
-    </div>
+    </AdminPageShell>
   );
 }

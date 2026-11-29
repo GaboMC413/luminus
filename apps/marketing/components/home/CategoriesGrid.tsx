@@ -118,11 +118,11 @@ export function CategoriesGrid() {
 
       <style>{`
         .wellness-wheel {
-          --node-offset: 20px;
+          --node-offset: 28px;
         }
         @media (min-width: 640px) {
           .wellness-wheel {
-            --node-offset: 28px;
+            --node-offset: 36px;
           }
         }
         .scrollbar-none::-webkit-scrollbar {
@@ -153,8 +153,8 @@ export function CategoriesGrid() {
           </h2>
         </div>
 
-        {/* Centered Details with Stable Height Container */}
-        <div className="w-full max-w-[850px] mx-auto h-[160px] sm:h-[180px] flex flex-col items-center justify-center text-center px-4">
+        {/* Centered Details with Stable Min-Height Container */}
+        <div className="w-full max-w-[850px] mx-auto min-h-[172px] sm:min-h-[160px] py-2 flex flex-col items-center justify-center text-center px-4">
           <div
             key={activeIndex}
             className="flex flex-col gap-3 items-center animate-[fadeInUp_0.4s_ease-out_forwards]"
@@ -166,7 +166,7 @@ export function CategoriesGrid() {
               {activeCategory.title}
             </h3>
 
-            <p className="text-xl sm:text-2xl font-normal text-slate-800 leading-relaxed max-w-[780px]">
+            <p className="text-lg sm:text-xl md:text-2xl font-normal text-slate-800 leading-relaxed max-w-[780px]">
               {activeCategory.description}
             </p>
           </div>
@@ -212,7 +212,7 @@ export function CategoriesGrid() {
                     borderColor: cat.color,
                     backgroundColor: isActive ? cat.color : '#ffffff',
                   }}
-                  className="absolute top-1/2 w-10 h-10 sm:w-14 sm:h-14 rounded-full border-2 flex items-center justify-center transition-all duration-500 z-20 hover:scale-110 cursor-pointer"
+                  className="absolute top-1/2 w-11 h-11 sm:w-14 sm:h-14 rounded-full border-2 flex items-center justify-center transition-all duration-500 z-20 hover:scale-110 cursor-pointer"
                   aria-label={`Seleccionar área ${cat.title}`}
                 >
                   <div

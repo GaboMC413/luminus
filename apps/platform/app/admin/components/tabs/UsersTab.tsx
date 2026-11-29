@@ -1,16 +1,33 @@
 "use client";
 
 import { useState, useMemo, useRef, useEffect } from "react";
+import {
+  ArrowLeft,
+  Camera,
+  Download,
+  EyeOff,
+  HeartHandshake,
+  Pencil,
+  RefreshCw,
+  SlidersHorizontal,
+  Trash2,
+  TriangleAlert,
+  UserX,
+  Users,
+  X,
+} from "lucide-react";
 import { AdminIntroSession, AdminUser, AdminUserBilling, AdminSpecialist, AdminTab } from "../../types";
 import { InputField } from "@/components/ui/InputField";
 import { SelectInput } from "@/components/ui/SelectInput";
 import { Button } from "@/components/ui/Button";
 import { InterestPill } from "@/components/ui/InterestPill";
 import { Modal } from "@/components/ui/Modal";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { uploadAvatar } from "@/lib/uploadAvatar";
 import { PhotoEditor } from "@/components/ui/PhotoEditor";
 import { fieldValue, formatDate } from "../../utils";
-import { AdminBadge, AdminCard, AdminDetailRow } from "../AdminDesignSystem";
+import { AdminBadge, AdminCard, AdminDetailRow, AdminPageHeader, AdminPageShell } from "../AdminDesignSystem";
+import { useAdminFeedback } from "../AdminFeedbackProvider";
 
 interface UsersTabProps {
   users: AdminUser[];
@@ -41,6 +58,7 @@ export function UsersTab({
   userSubTab: propUserSubTab,
   setUserSubTab: propSetUserSubTab,
 }: UsersTabProps) {
+  const { notify, confirm } = useAdminFeedback();
   const [internalUserSubTab, setInternalUserSubTab] = useState<"activos" | "mecenas" | "cerradas" | "deshabilitados">("activos");
   const userSubTab = propUserSubTab ?? internalUserSubTab;
   const setUserSubTab = propSetUserSubTab ?? setInternalUserSubTab;
@@ -65,7 +83,6 @@ export function UsersTab({
   const [isEditingUser, setIsEditingUser] = useState<boolean>(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
-  const [message, setMessage] = useState<string>("");
   const [billingMap, setBillingMap] = useState<Record<string, AdminUserBilling>>({});
   const [loadingBilling, setLoadingBilling] = useState<boolean>(false);
 
@@ -211,7 +228,7 @@ export function UsersTab({
       });
 
       if (!response.ok) {
-        alert("Error al guardar la nueva foto de perfil.");
+        notify({ type: "error", title: "Error al guardar", message: "Error al guardar la nueva foto de perfil." });
         return;
       }
 
@@ -233,7 +250,7 @@ export function UsersTab({
       setTempAvatarImage(null);
     } catch (error) {
       console.error("Failed to upload avatar:", error);
-      alert("No pudimos subir la foto. Intenta nuevamente.");
+      notify({ type: "error", title: "Error al subir foto", message: "No pudimos subir la foto. Intenta nuevamente." });
     } finally {
       setIsUploadingAvatar(false);
     }
@@ -242,7 +259,6 @@ export function UsersTab({
   async function updateSelectedUser(formData: FormData) {
     if (!selectedUser) return;
     setIsSaving(true);
-    setMessage("");
 
     const role = (formData.get("role") as "USER" | "ADMIN") || selectedUser.role;
     const status = (formData.get("status") as "active" | "disabled" | "deleted") || selectedUser.status;
@@ -278,7 +294,7 @@ export function UsersTab({
 
       const data = await response.json();
       if (!response.ok) {
-        setMessage(data.message || "Error al guardar cambios.");
+        notify({ type: "error", title: "Error al guardar", message: data.message || "Error al guardar cambios." });
         return;
       }
 
@@ -319,18 +335,17 @@ export function UsersTab({
         )
       );
 
-      setMessage("Cambios guardados correctamente.");
+      notify({ type: "success", title: "Usuario actualizado", message: "Cambios guardados correctamente." });
       setIsEditingUser(false);
     } catch {
-      setMessage("Error de conexión al actualizar usuario.");
+      notify({ type: "error", title: "Error de conexión", message: "Error de conexión al actualizar usuario." });
     } finally {
       setIsSaving(false);
     }
   }
 
   return (
-    <div className="w-full p-6 md:p-8 h-[calc(100vh-64px)] overflow-hidden flex flex-col box-border">
-      {/* Photo Editor Cropper Modal */}
+    <AdminPageShell mode="split">
       {isCroppingAvatar && tempAvatarImage && (
         <PhotoEditor
           image={tempAvatarImage}
@@ -351,194 +366,130 @@ export function UsersTab({
         className="hidden"
       />
 
-      {/* 2-Column Master-Detail Grid: 38% Lista / 62% Panel de Detalle Amplio */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.6fr] gap-6 items-start flex-1 min-h-0 h-full">
-        {/* Left Side: Heading + Unified User-List Card */}
-        <div className={`${showMobileDetail ? "hidden lg:flex" : "flex"} flex-col gap-4 min-w-0 h-full overflow-hidden`}>
-          {/* Page Heading Area */}
-          <div className="shrink-0">
-            <h1 className="text-[28px] font-bold leading-tight font-jakarta text-slate-900">
-              Usuarios
-            </h1>
-            <p className="mt-0.5 text-[14px] text-slate-500 font-sans">
-              Administra las cuentas, estados y membresías de la plataforma.
-            </p>
+      <AdminPageHeader title="Usuarios" />
+
+      {/* 2-Column Master-Detail Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(340px,1fr)_1.55fr] gap-5 items-stretch flex-1 min-h-0">
+        {/* Left Side: Unified User-List Card */}
+        <AdminCard className={`${showMobileDetail ? "hidden lg:flex" : "flex"} flex-col min-w-0 h-full overflow-hidden`}>
+          {/* Toolbar inside card */}
+          <div className="p-3.5 border-b border-slate-200/80 bg-white flex items-center gap-2.5 shrink-0">
+            <div className="min-w-36 shrink-0">
+              <SelectInput
+                value={userSubTab}
+                options={[
+                  { label: `Activos · ${activeUsers.length}`, value: "activos" },
+                  { label: `Mecenas · ${mecenasUsers.length}`, value: "mecenas" },
+                  { label: `Cerradas · ${closedUsers.length}`, value: "cerradas" },
+                  { label: `Deshabilitados · ${disabledUsers.length}`, value: "deshabilitados" },
+                ]}
+                onSelect={(val) => {
+                  setUserSubTab(val as "activos" | "mecenas" | "cerradas" | "deshabilitados");
+                  setIsEditingUser(false);
+                }}
+                className="!h-10 text-xs font-semibold"
+              />
+            </div>
+
+            <div className="flex-1 min-w-0">
+              <InputField
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Buscar por nombre o correo"
+                className="!h-10"
+              />
+            </div>
           </div>
 
-          {/* Unified User-List Card with inner scroll */}
-          <AdminCard className="flex flex-col flex-1 min-h-0 overflow-hidden">
-            {/* Toolbar inside card: Compact Status Selector + Search Bar + Filter & Download Buttons */}
-            <div className="p-4 border-b border-slate-200/80 bg-white flex items-center gap-3 shrink-0">
-              {/* Compact Status Dropdown */}
-              <div className="min-w-[140px] shrink-0">
-                <SelectInput
-                  value={userSubTab}
-                  options={[
-                    { label: `Activos · ${activeUsers.length}`, value: "activos" },
-                    { label: `Mecenas (Suscritos) · ${mecenasUsers.length}`, value: "mecenas" },
-                    { label: `Cuentas cerradas · ${closedUsers.length}`, value: "cerradas" },
-                    { label: `Deshabilitados · ${disabledUsers.length}`, value: "deshabilitados" },
-                  ]}
-                  onSelect={(val) => {
-                    setUserSubTab(val as "activos" | "mecenas" | "cerradas" | "deshabilitados");
-                    setIsEditingUser(false);
-                    setMessage("");
-                  }}
-                  className="!h-10 text-xs font-bold"
-                />
-              </div>
+          {/* Table Header */}
+          <div className="grid grid-cols-[44%_16%_24%_16%] border-b border-slate-200/80 bg-slate-50/80 px-4 py-2.5 text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500 shrink-0">
+            <span>Usuario</span>
+            <span>País</span>
+            <span>Ciudad</span>
+            <span>Registrado</span>
+          </div>
 
-              {/* Search Field */}
-              <div className="flex-1 min-w-0">
-                <InputField
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Buscar por nombre o correo"
-                  className="!w-full !h-10 text-xs"
-                />
-              </div>
+          {/* Table Rows with Inner Scroll */}
+          <div className="divide-y divide-slate-100 flex-1 overflow-y-auto min-h-0">
+            {filteredUsers.length === 0 ? (
+              <EmptyState
+                icon={userSubTab === "cerradas" || userSubTab === "deshabilitados" ? <UserX className="w-5 h-5" /> : <Users className="w-5 h-5" />}
+                title={
+                  userSubTab === "cerradas"
+                    ? "Sin cuentas cerradas"
+                    : userSubTab === "deshabilitados"
+                      ? "Sin usuarios deshabilitados"
+                      : "Sin usuarios"
+                }
+              />
+            ) : (
+              filteredUsers.map((user) => {
+                const active = user.id === selectedUser?.id;
 
-              {/* Filter Button */}
-              <button
-                type="button"
-                title="Filtros"
-                className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-white border border-zinc-200/80 hover:bg-slate-50 text-slate-600 hover:text-slate-900 cursor-pointer transition-all duration-300"
-              >
-                <span className="material-symbols-rounded text-[19px] block">
-                  instant_mix
-                </span>
-              </button>
-
-              {/* Download Button */}
-              <button
-                type="button"
-                title="Descargar"
-                className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-white border border-zinc-200/80 hover:bg-slate-50 text-slate-600 hover:text-slate-900 cursor-pointer transition-all duration-300"
-              >
-                <span className="material-symbols-rounded text-[19px] block">
-                  download
-                </span>
-              </button>
-            </div>
-
-            {/* Table Header */}
-            <div className="grid grid-cols-[43%_16%_25%_16%] border-b border-slate-200/80 bg-slate-50/80 px-4 py-3 text-[11.5px] font-bold uppercase tracking-wider text-slate-500 shrink-0">
-              <span>Usuario</span>
-              <span>País</span>
-              <span>Ciudad</span>
-              <span>Registrado</span>
-            </div>
-
-            {/* Table Rows with Inner Scroll */}
-            <div className="divide-y divide-slate-100 flex-1 overflow-y-auto min-h-0">
-              {filteredUsers.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-16 text-slate-400">
-                  <span className="material-symbols-rounded text-[44px] mb-2 text-slate-300">
-                    {userSubTab === "cerradas" || userSubTab === "deshabilitados" ? "person_off" : "group_off"}
-                  </span>
-                  <p className="text-sm font-medium">
-                    {userSubTab === "cerradas"
-                      ? "No hay cuentas cerradas."
-                      : userSubTab === "deshabilitados"
-                        ? "No hay usuarios deshabilitados."
-                        : "No se encontraron usuarios activos."}
-                  </p>
-                </div>
-              ) : (
-                filteredUsers.map((user) => {
-                  const active = user.id === selectedUser?.id;
-                  const isSpecialist = specialistUserIds.has(user.id);
-
-                  return (
-                    <button
-                      key={user.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedId(user.id);
-                        setSelectedRole(user.role);
-                        setSelectedStatus(user.status);
-                        setSelectedPlan(resolveEditablePlan(user));
-                        setSelectedIsGhost(user.isGhost ?? false);
-                        setIsEditingUser(false);
-                        setMessage("");
-                        setShowMobileDetail(true);
-                      }}
-                      className={`grid w-full grid-cols-[43%_16%_25%_16%] items-center px-4 py-3.5 text-left text-[14px] transition outline-none cursor-pointer border-y-0 border-r-0 ${active
-                        ? "bg-slate-100/90 font-semibold border-l-4 border-slate-900"
-                        : "bg-white border-l-4 border-transparent hover:bg-slate-50"
-                        }`}
-                    >
-                      {/* Usuario */}
-                      <span className="flex min-w-0 items-center gap-3 pr-2">
-                        <span className="relative shrink-0">
-                          {user.profile.avatarUrl ? (
-                            <img src={user.profile.avatarUrl} alt="" className="h-9 w-9 rounded-xl object-cover" />
-                          ) : (
-                            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-[13px] font-bold text-slate-600 uppercase">
-                              {(user.profile.firstName || user.email).slice(0, 1).toUpperCase()}
-                            </span>
-                          )}
-                          {isSpecialist && (
-                            <span
-                              className="absolute -bottom-1 -right-1 text-black leading-none drop-shadow-sm select-none"
-                              title="Especialista registrado"
-                            >
-                              <span
-                                className="material-symbols-outlined text-[13px] leading-none block"
-                                style={{ fontVariationSettings: "'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20" }}
-                              >
-                                heart_smile
-                              </span>
-                            </span>
-                          )}
+                return (
+                  <button
+                    key={user.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedId(user.id);
+                      setSelectedRole(user.role);
+                      setSelectedStatus(user.status);
+                      setSelectedPlan(resolveEditablePlan(user));
+                      setSelectedIsGhost(user.isGhost ?? false);
+                      setIsEditingUser(false);
+                      setShowMobileDetail(true);
+                    }}
+                    className={`grid w-full grid-cols-[44%_16%_24%_16%] items-center px-4 py-3 text-left transition-colors outline-none cursor-pointer border-none ${
+                      active ? "bg-slate-100" : "bg-white hover:bg-slate-50"
+                    }`}
+                  >
+                    {/* Usuario */}
+                    <span className="flex min-w-0 items-center gap-2.5 pr-2">
+                      {user.profile.avatarUrl ? (
+                        <img src={user.profile.avatarUrl} alt="" className="h-9 w-9 rounded-xl object-cover shrink-0" />
+                      ) : (
+                        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-label font-bold text-slate-600 uppercase shrink-0">
+                          {(user.profile.firstName || user.email).slice(0, 1).toUpperCase()}
                         </span>
-                        <span className="min-w-0 pr-1">
-                          <span className="flex items-center gap-1.5 truncate">
-                            <span className={`truncate ${active ? "font-bold text-slate-950" : "font-semibold text-slate-900"}`}>
-                              {fieldValue(
-                                user.profile.fullName || `${user.profile.firstName} ${user.profile.lastName}`
-                              )}
-                            </span>
-                            {(user.tier === "MECENAS" || Boolean(user.stripeSubscriptionId)) && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
-                                Mecenas
-                              </span>
-                            )}
-                            {user.isGhost && (
-                              <span
-                                className="material-symbols-rounded text-slate-400 text-[14px] shrink-0"
-                                title="Usuario fantasma (oculto en comunidad)"
-                              >
-                                visibility_off
-                              </span>
+                      )}
+                      <span className="min-w-0 pr-1">
+                        <span className="flex items-center gap-1.5 truncate">
+                          <span className="truncate text-label font-semibold text-slate-900">
+                            {fieldValue(
+                              user.profile.fullName || `${user.profile.firstName} ${user.profile.lastName}`
                             )}
                           </span>
-                          <span className="block truncate text-[12px] text-slate-500">{user.email}</span>
+                          {(user.tier === "MECENAS" || Boolean(user.stripeSubscriptionId)) && (
+                            <AdminBadge variant="warning">Mecenas</AdminBadge>
+                          )}
+                          {user.isGhost && (
+                            <span title="Oculto en comunidad" className="shrink-0 inline-flex">
+                              <EyeOff className="w-3.5 h-3.5 text-slate-400" />
+                            </span>
+                          )}
                         </span>
+                        <span className="block truncate text-meta text-slate-500">{user.email}</span>
                       </span>
+                    </span>
 
-                      {/* País */}
-                      <span className="truncate text-slate-600 text-xs font-medium pr-2">
-                        {fieldValue(user.profile.country)}
-                      </span>
+                    <span className="truncate text-slate-600 text-meta pr-2">
+                      {fieldValue(user.profile.country)}
+                    </span>
 
-                      {/* Ciudad */}
-                      <span
-                        className="truncate text-slate-600 text-xs font-medium pr-2"
-                        title={user.profile.city || undefined}
-                      >
-                        {fieldValue(user.profile.city)}
-                      </span>
+                    <span
+                      className="truncate text-slate-600 text-meta pr-2"
+                      title={user.profile.city || undefined}
+                    >
+                      {fieldValue(user.profile.city)}
+                    </span>
 
-                      {/* Registrado */}
-                      <span className="text-slate-500 font-sans text-xs">{formatDate(user.createdAt)}</span>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          </AdminCard>
-        </div>
+                    <span className="text-slate-500 text-meta">{formatDate(user.createdAt)}</span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </AdminCard>
 
         {/* Right Side: Expanded User Detail Panel with Inner Scroll */}
         {selectedUser ? (
@@ -550,7 +501,7 @@ export function UsersTab({
                 onClick={() => setShowMobileDetail(false)}
                 className="flex items-center gap-2 text-xs font-bold text-white hover:text-slate-200 cursor-pointer bg-transparent border-none"
               >
-                <span className="material-symbols-rounded text-[18px]">arrow_back</span>
+                <ArrowLeft className="w-[18px] h-[18px]" />
                 <span>Volver a la lista de usuarios</span>
               </button>
             </div>
@@ -581,39 +532,19 @@ export function UsersTab({
                         title="Cambiar foto de perfil"
                       >
                         {isUploadingAvatar ? (
-                          <span className="material-symbols-rounded text-[13px] text-slate-500 animate-spin block">
-                            sync
-                          </span>
+                          <RefreshCw className="w-[13px] h-[13px] text-slate-500 animate-spin" />
                         ) : (
-                          <svg
-                            width="15"
-                            height="14"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2.2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            className="text-slate-500 shrink-0"
-                          >
-                            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
-                            <circle cx="12" cy="13" r="3" />
-                          </svg>
+                          <Camera className="w-[15px] h-[15px] text-slate-500 shrink-0" />
                         )}
                       </button>
                     )}
 
                     {!isEditingUser && specialistUserIds.has(selectedUser.id) && (
                       <span
-                        className="absolute -bottom-1 -right-1 text-black leading-none drop-shadow-sm select-none z-10"
+                        className="absolute -bottom-1 -right-1 text-black leading-none drop-shadow-none select-none z-10"
                         title="Especialista"
                       >
-                        <span
-                          className="material-symbols-outlined text-[18px] leading-none block"
-                          style={{ fontVariationSettings: "'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20" }}
-                        >
-                          heart_smile
-                        </span>
+                        <HeartHandshake className="w-[18px] h-[18px] fill-current" />
                       </span>
                     )}
                   </div>
@@ -657,9 +588,7 @@ export function UsersTab({
 
                       {selectedUser.isGhost && (
                         <AdminBadge variant="ghost">
-                          <span className="material-symbols-rounded text-[12px] mr-1 inline-block align-middle">
-                            visibility_off
-                          </span>
+                          <EyeOff className="w-3 h-3 mr-1 inline-block align-middle" />
                           Fantasma
                         </AdminBadge>
                       )}
@@ -685,9 +614,11 @@ export function UsersTab({
                       }`}
                     title={isEditingUser ? "Cancelar edición" : "Editar usuario"}
                   >
-                    <span className="material-symbols-rounded text-[18px] block">
-                      {isEditingUser ? "close" : "edit"}
-                    </span>
+                    {isEditingUser ? (
+                      <X className="w-[18px] h-[18px]" />
+                    ) : (
+                      <Pencil className="w-[18px] h-[18px]" />
+                    )}
                   </button>
 
                   {!isEditingUser && (() => {
@@ -712,9 +643,7 @@ export function UsersTab({
                             : "Eliminar usuario"
                         }
                       >
-                        <span className="material-symbols-rounded text-[18px] block">
-                          delete
-                        </span>
+                        <Trash2 className="w-[18px] h-[18px]" />
                       </button>
                     );
                   })()}
@@ -729,29 +658,19 @@ export function UsersTab({
                 return (
                   <Button
                     type="button"
-                    variant="secondary"
+                    variant="soft"
+                    size="sm"
                     onClick={() => {
                       setSelectedSpecialistUserId(linkedSpecialist.userId);
                       setSpecialistSubTab("lista");
                       setActiveTab("especialistas");
                     }}
-                    className="w-full mt-4 flex items-center justify-center !h-9 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border-none shadow-none transition-colors"
+                    className="mt-3"
                   >
                     Ver perfil de especialista
                   </Button>
                 );
               })()}
-
-              {message && (
-                <p
-                  className={`mt-3 text-xs font-bold p-2.5 rounded-xl text-center ${message.includes("correctamente")
-                    ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                    : "bg-rose-50 text-rose-800 border border-rose-200"
-                    }`}
-                >
-                  {message}
-                </p>
-              )}
             </div>
 
             {/* Panel Content with Inner Scroll */}
@@ -785,7 +704,7 @@ export function UsersTab({
                       <button
                         type="button"
                         onClick={() => setActiveTab("suscripciones")}
-                        className="text-[11px] font-bold text-indigo-600 hover:underline bg-transparent border-none cursor-pointer"
+                        className="text-meta font-semibold text-slate-900 underline bg-transparent border-none cursor-pointer"
                       >
                         Gestionar en Suscripciones →
                       </button>
@@ -859,7 +778,7 @@ export function UsersTab({
                             href={`https://dashboard.stripe.com/customers/${selectedUser.stripeCustomerId}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-indigo-600 hover:underline font-mono text-xs"
+                            className="text-slate-900 underline font-mono text-meta"
                           >
                             {selectedUser.stripeCustomerId}
                           </a>
@@ -1083,24 +1002,26 @@ export function UsersTab({
               /* Visual & Structured Editable Form Mode */
               <form
                 key={selectedUser.id}
-                onSubmit={(event) => {
+                onSubmit={async (event) => {
                   event.preventDefault();
+                  const formData = new FormData(event.currentTarget);
                   if (selectedStatus === "deleted") {
-                    const confirmDelete = window.confirm(
-                      "¿Estás seguro de que deseas marcar esta cuenta como ELIMINADA? El usuario perderá el acceso a la plataforma."
-                    );
+                    const confirmDelete = await confirm({
+                      title: "Marcar cuenta como eliminada",
+                      message: "¿Estás seguro de que deseas marcar esta cuenta como ELIMINADA? El usuario perderá el acceso a la plataforma.",
+                      confirmLabel: "Marcar como eliminada",
+                      variant: "danger",
+                    });
                     if (!confirmDelete) return;
                   }
-                  updateSelectedUser(new FormData(event.currentTarget));
+                  updateSelectedUser(formData);
                 }}
                 className="p-6 flex flex-col gap-6 text-sm flex-1 overflow-y-auto min-h-0"
               >
                 {/* Deletion Warning Banner */}
                 {selectedStatus === "deleted" && (
                   <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-3 text-rose-900 animate-in fade-in duration-200">
-                    <span className="material-symbols-rounded text-rose-600 text-[22px] shrink-0 mt-0.5">
-                      warning
-                    </span>
+                    <TriangleAlert className="w-[22px] h-[22px] text-rose-600 shrink-0 mt-0.5" />
                     <div className="text-xs font-sans leading-relaxed">
                       <strong className="block font-bold text-rose-950 mb-0.5 text-[13px]">
                         ¡Atención! La cuenta será marcada como CERRADA
@@ -1164,7 +1085,7 @@ export function UsersTab({
                     <div className="flex items-center justify-between p-3 bg-white rounded-xl border border-slate-200/80 mt-1">
                       <div className="flex flex-col gap-0.5 pr-2">
                         <span className="text-xs font-bold text-slate-800 font-jakarta flex items-center gap-1.5">
-                          <span className="material-symbols-rounded text-slate-500 text-[16px]">visibility_off</span>
+                          <EyeOff className="w-4 h-4 text-slate-500" />
                           Usuario fantasma
                         </span>
                         <span className="text-[11px] text-slate-400 font-sans">
@@ -1181,7 +1102,7 @@ export function UsersTab({
                         title={selectedIsGhost ? "Desactivar modo fantasma" : "Activar modo fantasma"}
                       >
                         <div
-                          className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${
+                          className={`bg-white w-4 h-4 rounded-full shadow-none transform transition-transform ${
                             selectedIsGhost ? "translate-x-5" : "translate-x-0"
                           }`}
                         />
@@ -1338,7 +1259,7 @@ export function UsersTab({
                     
                     if (!response.ok) {
                       const data = await response.json();
-                      alert(data.message || "Error al eliminar el usuario permanentemente.");
+                      notify({ type: "error", title: "Error al eliminar", message: data.message || "Error al eliminar el usuario permanentemente." });
                       setIsSaving(false);
                       return;
                     }
@@ -1368,14 +1289,9 @@ export function UsersTab({
                     }
                     setIsEditingUser(false);
                     setShowDeleteConfirm(false);
-                    setMessage(`Usuario ${deletedName} eliminado permanentemente.`);
-                    
-                    // Clear success message after 3 seconds
-                    setTimeout(() => {
-                      setMessage("");
-                    }, 3000);
+                    notify({ type: "success", title: "Usuario eliminado", message: `Usuario ${deletedName} eliminado permanentemente.` });
                   } catch (error) {
-                    alert("Error de conexión al eliminar usuario.");
+                    notify({ type: "error", title: "Error de conexión", message: "Error de conexión al eliminar usuario." });
                   } finally {
                     setIsSaving(false);
                   }
@@ -1405,6 +1321,6 @@ export function UsersTab({
           </div>
         </Modal>
       )}
-    </div>
+    </AdminPageShell>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback, useRef } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -12,13 +12,13 @@ import {
   Search,
   Tag,
   Trash2,
-  Upload,
   Users,
   X,
 } from "lucide-react";
 import SelectInput from "@/components/ui/SelectInput";
-import { encodeHtmlBase64, parseJsonResponse } from "@/lib/marketing/htmlTransport";
+import { parseJsonResponse } from "@/lib/marketing/htmlTransport";
 import { MarketingContactDTO, MarketingContactStatus } from "@/lib/marketing/types";
+import { useAdminFeedback } from "../../components/AdminFeedbackProvider";
 
 interface ContactsManagerProps {
   onContactsChanged?: () => void;
@@ -45,6 +45,7 @@ const STATUS_BADGE: Record<MarketingContactStatus, { label: string; cls: string 
 };
 
 export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
+  const { notify, confirm } = useAdminFeedback();
   const [contacts, setContacts] = useState<MarketingContactDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [counts, setCounts] = useState({ total: 0, active: 0, unsubscribed: 0, bounced: 0, complaint: 0 });
@@ -101,10 +102,6 @@ export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
   // Sync DB + SES
   const [syncing, setSyncing] = useState(false);
   const [syncModal, setSyncModal] = useState<SyncResult | null>(null);
-  const [restoringBackup, setRestoringBackup] = useState(false);
-  const [restoreProgress, setRestoreProgress] = useState<string | null>(null);
-  const [apiError, setApiError] = useState<string | null>(null);
-  const backupInputRef = useRef<HTMLInputElement | null>(null);
 
   const fetchContacts = useCallback(async () => {
     setLoading(true);
@@ -124,7 +121,6 @@ export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
       });
       if (res.ok) {
         const data = await res.json();
-        setApiError(null);
         setContacts(data.contacts || []);
         setCounts(data.counts || { total: 0, active: 0, unsubscribed: 0, bounced: 0, complaint: 0 });
         setFacets(data.facets || { countries: [], sources: [], professions: [], tags: [] });
@@ -132,14 +128,22 @@ export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
         setTotalFiltered(data.pagination?.total || 0);
       } else {
         const errData = await res.json().catch(() => ({}));
-        setApiError(errData.error || `Error al cargar contactos (HTTP ${res.status}).`);
+        notify({
+          type: "error",
+          title: "Error al cargar contactos",
+          message: errData.error || `Error al cargar contactos (HTTP ${res.status}).`,
+        });
       }
     } catch {
-      setApiError("No se pudo conectar con el servidor de marketing.");
+      notify({
+        type: "error",
+        title: "Error de conexión",
+        message: "No se pudo conectar con el servidor de marketing.",
+      });
     } finally {
       setLoading(false);
     }
-  }, [page, sortBy, statusFilter, countryFilter, sourceFilter, tagFilter, search]);
+  }, [page, sortBy, statusFilter, countryFilter, sourceFilter, tagFilter, search, notify]);
 
   useEffect(() => {
     const t = setTimeout(fetchContacts, 180);
@@ -168,7 +172,11 @@ export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
     });
     const data = await res.json();
     if (!res.ok) {
-      alert(data.error || "No se pudo guardar el contacto.");
+      notify({
+        type: "error",
+        title: "Error al guardar",
+        message: data.error || "No se pudo guardar el contacto.",
+      });
       return;
     }
     setIsFormOpen(false);
@@ -178,11 +186,18 @@ export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("¿Eliminar este contacto permanentemente?")) return;
+    const confirmed = await confirm({
+      title: "Eliminar contacto",
+      message: "¿Eliminar este contacto permanentemente?",
+      confirmLabel: "Eliminar",
+      variant: "danger",
+    });
+    if (!confirmed) return;
     const res = await fetch(`/api/admin/email-marketing/contacts?id=${id}`, { method: "DELETE" });
     if (res.ok) {
       await fetchContacts();
       onContactsChanged?.();
+      notify({ type: "success", title: "Contacto eliminado" });
     }
   };
 
@@ -233,14 +248,22 @@ export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
       });
       const data = await parseJsonResponse<any>(res);
       if (res.ok && data.success) {
-        alert(`Importación completada: ${data.added} nuevos, ${data.updated} actualizados.`);
+        notify({
+          type: "success",
+          title: "Importación completada",
+          message: `${data.added} nuevos, ${data.updated} actualizados.`,
+        });
         setIsImportOpen(false);
         setSelectedFiles([]);
         setImportPreview(null);
         await fetchContacts();
         onContactsChanged?.();
       } else {
-        alert(data.error || "Error al importar archivos.");
+        notify({
+          type: "error",
+          title: "Error al importar",
+          message: data.error || "Error al importar archivos.",
+        });
       }
     } finally {
       setImporting(false);
@@ -264,7 +287,11 @@ export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
       .filter((i) => i.email.includes("@"));
 
     if (items.length === 0) {
-      alert("No se encontraron correos válidos.");
+      notify({
+        type: "warning",
+        title: "Sin correos válidos",
+        message: "No se encontraron correos válidos.",
+      });
       return;
     }
     setImporting(true);
@@ -276,7 +303,11 @@ export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        alert(`Importación exitosa: ${data.added} agregados, ${data.updated} actualizados.`);
+        notify({
+          type: "success",
+          title: "Importación exitosa",
+          message: `${data.added} agregados, ${data.updated} actualizados.`,
+        });
         setIsImportOpen(false);
         setCsvText("");
         await fetchContacts();
@@ -294,126 +325,25 @@ export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
       const data = await res.json();
       if (res.ok && data.success) {
         if (data.reconcile) {
-          alert(data.message || "Sincronización completada.");
+          notify({
+            type: "success",
+            title: "Sincronización completada",
+            message: data.message || "Sincronización completada.",
+          });
         } else {
           setSyncModal(data);
         }
         await fetchContacts();
         onContactsChanged?.();
       } else {
-        alert(data.error || "No se pudo sincronizar.");
+        notify({
+          type: "error",
+          title: "Error al sincronizar",
+          message: data.error || "No se pudo sincronizar.",
+        });
       }
     } finally {
       setSyncing(false);
-    }
-  };
-
-  const postRestoreChunk = async (payload: Record<string, unknown>) => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 30_000);
-    try {
-      const res = await fetch("/api/admin/email-marketing/restore-backup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
-      const text = await res.text();
-      let data: any = {};
-      try {
-        data = text ? JSON.parse(text) : {};
-      } catch {
-        data = { error: `Respuesta inesperada del servidor (HTTP ${res.status}).` };
-      }
-      if (!res.ok) {
-        throw new Error(data.error || `Error HTTP ${res.status} al restaurar respaldo.`);
-      }
-      return data;
-    } finally {
-      clearTimeout(timer);
-    }
-  };
-
-  const handleRestoreBackupFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    e.target.value = "";
-    if (files.length === 0) return;
-
-    setRestoringBackup(true);
-    setRestoreProgress("Leyendo archivos...");
-    try {
-      let audiences: any[] = [];
-      let campaigns: any[] = [];
-      let contacts: any[] = [];
-
-      for (const f of files) {
-        const parsed = JSON.parse(await f.text());
-        if (!Array.isArray(parsed)) {
-          throw new Error(`El archivo ${f.name} no contiene un arreglo JSON válido.`);
-        }
-        const lower = f.name.toLowerCase();
-        if (lower.includes("audience")) audiences = parsed;
-        else if (lower.includes("campaign")) campaigns = parsed;
-        else if (lower.includes("contact")) contacts = parsed;
-      }
-
-      if (audiences.length === 0 && campaigns.length === 0 && contacts.length === 0) {
-        throw new Error("No se encontraron registros en los archivos seleccionados.");
-      }
-
-      let audiencesRestored = 0;
-      let campaignsRestored = 0;
-      let contactsRestored = 0;
-
-      if (audiences.length > 0 || campaigns.length > 0) {
-        setRestoreProgress(
-          `Restaurando ${audiences.length} audiencias y ${campaigns.length} campañas...`
-        );
-        const metaRes = await postRestoreChunk({
-          audiences,
-          campaigns: campaigns.map(({ htmlContent, ...rest }) => ({
-            ...rest,
-            ...(typeof htmlContent === "string"
-              ? { htmlContentBase64: encodeHtmlBase64(htmlContent) }
-              : {}),
-          })),
-          skipReconcile: contacts.length > 0,
-        });
-        audiencesRestored = metaRes.audiencesRestored || 0;
-        campaignsRestored = metaRes.campaignsRestored || 0;
-      }
-
-      if (contacts.length > 0) {
-        const CHUNK_SIZE = 250;
-        for (let i = 0; i < contacts.length; i += CHUNK_SIZE) {
-          const chunk = contacts.slice(i, i + CHUNK_SIZE);
-          const isLast = i + CHUNK_SIZE >= contacts.length;
-          const pct = Math.round(((i + chunk.length) / contacts.length) * 100);
-          setRestoreProgress(
-            `Restaurando ${(i + chunk.length).toLocaleString()} / ${contacts.length.toLocaleString()} contactos (${pct}%)...`
-          );
-          const res = await postRestoreChunk({
-            contacts: chunk,
-            skipReconcile: !isLast,
-          });
-          contactsRestored += res.contactsRestored || chunk.length;
-        }
-      }
-
-      alert(
-        `Respaldo restaurado: ${contactsRestored.toLocaleString()} contactos, ${audiencesRestored} audiencias y ${campaignsRestored} campañas.`
-      );
-      await fetchContacts();
-      onContactsChanged?.();
-    } catch (err: any) {
-      const msg =
-        err?.name === "AbortError"
-          ? "La solicitud tardó demasiado. Intenta nuevamente."
-          : err?.message || "No se pudo restaurar el respaldo.";
-      alert(msg);
-    } finally {
-      setRestoringBackup(false);
-      setRestoreProgress(null);
     }
   };
 
@@ -430,25 +360,6 @@ export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
 
   return (
     <div className="space-y-5">
-      {apiError && (
-        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
-          {apiError}
-        </div>
-      )}
-      {restoreProgress && (
-        <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-[#2970b7] text-xs font-semibold flex items-center gap-2">
-          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-          <span>{restoreProgress}</span>
-        </div>
-      )}
-      <input
-        ref={backupInputRef}
-        type="file"
-        multiple
-        accept=".json,application/json"
-        onChange={handleRestoreBackupFiles}
-        className="hidden"
-      />
       {/* Top Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
         <div className="flex flex-wrap items-center gap-3 text-xs">
@@ -471,16 +382,6 @@ export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
           >
             <Download className="w-3.5 h-3.5" /> Exportar CSV
           </a>
-          <button
-            type="button"
-            onClick={() => backupInputRef.current?.click()}
-            disabled={restoringBackup}
-            title="Sube contacts.json, audiences.json y campaigns.json desde .local-data/email-marketing"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
-          >
-            <Upload className="w-3.5 h-3.5 text-[#2970b7]" />
-            {restoringBackup ? restoreProgress || "Restaurando..." : "Restaurar Respaldo JSON"}
-          </button>
           <button
             type="button"
             onClick={() => setIsImportOpen(true)}
@@ -637,7 +538,15 @@ export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
             </button>
             <button
               type="button"
-              onClick={() => confirm(`¿Eliminar ${selectedIds.size} contactos?`) && handleBulkAction({ action: "bulk_delete" })}
+              onClick={async () => {
+                const confirmed = await confirm({
+                  title: "Eliminar contactos",
+                  message: `¿Eliminar ${selectedIds.size} contactos?`,
+                  confirmLabel: "Eliminar",
+                  variant: "danger",
+                });
+                if (confirmed) handleBulkAction({ action: "bulk_delete" });
+              }}
               className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 font-semibold cursor-pointer"
             >
               Eliminar

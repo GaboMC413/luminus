@@ -160,6 +160,19 @@ export async function POST(request: Request) {
       },
     });
 
+    const { notifyAdmin } = await import("@/lib/admin/notifications");
+    await notifyAdmin({
+      type: "specialist_postulation",
+      title: "Nueva postulación de especialista",
+      body: `${session.email} postuló como ${specialty} (${title}).`,
+      targetTab: "especialistas",
+      metadata: {
+        postulationId: postulation.id,
+        userId: session.userId,
+        specialty,
+      },
+    });
+
     return NextResponse.json({ ok: true, postulation });
   } catch (error) {
     console.error("Failed to submit application:", error);

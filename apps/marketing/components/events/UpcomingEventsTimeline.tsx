@@ -165,7 +165,7 @@ export function UpcomingEventsTimeline({ events }: UpcomingEventsTimelineProps) 
               const coverUrl = item.coverUrl || item.cover_url || "/placeholder-video.jpg";
 
               return (
-                <div key={item.id || index} className="flex gap-5 md:gap-7 items-stretch group">
+                <div key={item.id || index} className="flex gap-3.5 sm:gap-5 md:gap-7 items-stretch group">
 
                   {/* Axis Column */}
                   <div className="w-6 shrink-0 flex flex-col items-center">
@@ -222,7 +222,7 @@ export function UpcomingEventsTimeline({ events }: UpcomingEventsTimelineProps) 
                         <div className="flex justify-start pt-1">
                           <Link
                             href={`/proximasfechas/${eventSlug}`}
-                            className="w-full sm:w-auto h-12 px-8 bg-black hover:bg-slate-800 text-white font-normal rounded-2xl text-base transition-colors text-center cursor-pointer flex items-center justify-center gap-2 shadow-sm"
+                            className="w-full sm:w-auto min-h-12 px-5 sm:px-8 py-3 bg-black hover:bg-slate-800 text-white font-normal rounded-2xl text-sm sm:text-base transition-colors text-center cursor-pointer flex items-center justify-center gap-2 shadow-sm"
                           >
                             <span>Inscribirme a este evento</span>
                             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>

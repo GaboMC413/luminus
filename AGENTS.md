@@ -31,6 +31,9 @@ This repository has the following specialized skills installed under [`skills/`]
 ### Design System & Anti-Drift Guardrails
 * **Canonical Reference**: [DESIGN.md](./DESIGN.md) and [`.agents/rules/design-system.md`](./.agents/rules/design-system.md).
 * **Automated Check**: Run `npm --prefix apps/platform run lint:design` after modifying profile or shared UI components.
+* **SIMPLE IS GOD**: Keep UI and implementations strictly minimal — no decorative labels, no unnecessary descriptions, no icons everywhere; reuse existing styles.
+* **No Examples in Placeholders**: NEVER put examples (`ej.`, `e.g.`, sample URLs, sample emails, or sample names) inside input placeholders. Use plain, concise field names only.
+* **Flat Surfaces (No Shadow Overuse)**: Keep layout containers, cards, and standard buttons flat (`shadow-none`) with subtle borders. Reserve shadows strictly for floating overlays/popovers when necessary.
 
 <!-- BEGIN AWS Agent Toolkit rules -->
 # AWS Guidance

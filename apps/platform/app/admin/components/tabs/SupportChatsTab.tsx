@@ -1,11 +1,14 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { ArrowLeft, Headset, MessageSquare } from "lucide-react";
 import { AdminChat } from "../../types";
 import { InputField } from "@/components/ui/InputField";
 import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { formatDate, formatShortTime } from "../../utils";
-import { AdminCard } from "../AdminDesignSystem";
+import { AdminBadge, AdminCard, AdminPageHeader, AdminPageShell } from "../AdminDesignSystem";
+import { useAdminFeedback } from "../AdminFeedbackProvider";
 
 interface SupportChatsTabProps {
   supportChats: AdminChat[];
@@ -13,6 +16,7 @@ interface SupportChatsTabProps {
 }
 
 export function SupportChatsTab({ supportChats, setSupportChats }: SupportChatsTabProps) {
+  const { notify } = useAdminFeedback();
   const [supportSearch, setSupportSearch] = useState("");
   const [selectedSupportChatId, setSelectedSupportChatId] = useState<string>(supportChats[0]?.id ?? "");
   const [replyText, setReplyText] = useState("");
@@ -65,7 +69,11 @@ export function SupportChatsTab({ supportChats, setSupportChats }: SupportChatsT
 
       const data = await res.json();
       if (!res.ok) {
-        alert(data.message || "Error al enviar el mensaje de soporte.");
+        notify({
+          type: "error",
+          title: "Error al enviar",
+          message: data.message || "Error al enviar el mensaje de soporte.",
+        });
         return;
       }
 
@@ -90,142 +98,131 @@ export function SupportChatsTab({ supportChats, setSupportChats }: SupportChatsT
 
       setReplyText("");
     } catch {
-      alert("Error de conexión.");
+      notify({
+        type: "error",
+        title: "Error de conexión",
+        message: "No se pudo conectar con el servidor.",
+      });
     } finally {
       setIsSendingReply(false);
     }
   }
 
   return (
-    <div className="mx-auto flex max-w-[1350px] flex-col gap-6 px-6 py-8">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-bold leading-tight font-jakarta">Chats de LUMINUS (Soporte)</h1>
-          <p className="mt-1 text-[14px] text-slate-500">
-            {filteredSupportChats.length}{" "}
-            {filteredSupportChats.length === 1 ? "chat de soporte activo" : "chats de soporte activos"}
-          </p>
-        </div>
-      </header>
+    <AdminPageShell mode="split">
+      <AdminPageHeader title="Soporte" />
 
-      <section className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_460px]">
-        {/* Left Column: list of support chats */}
-        <div className={`${showMobileDetail ? "hidden xl:flex" : "flex"} flex-col gap-4`}>
-          <AdminCard className="p-4">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(340px,1fr)_1.55fr] gap-5 items-stretch flex-1 min-h-0">
+        {/* Left: Support Conversations */}
+        <AdminCard
+          className={`${showMobileDetail ? "hidden lg:flex" : "flex"} flex-col min-w-0 h-full overflow-hidden`}
+        >
+          <div className="p-3.5 border-b border-slate-200/80 bg-white shrink-0">
             <InputField
               value={supportSearch}
               onChange={(event) => setSupportSearch(event.target.value)}
-              placeholder="Buscar chat de soporte por usuario..."
-              className="!w-full !h-10 text-xs"
+              placeholder="Buscar por usuario"
+              className="!h-10"
             />
-          </AdminCard>
+          </div>
 
-          <AdminCard>
-            <div className="grid grid-cols-[1.5fr_120px] border-b border-slate-200/80 bg-slate-50/80 px-4 py-3 text-[11.5px] font-bold uppercase tracking-wider text-slate-500">
-              <span>Usuario Soporte</span>
-              <span>Última Actividad</span>
-            </div>
-            <div className="max-h-[600px] overflow-y-auto divide-y divide-slate-100">
-              {filteredSupportChats.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-20 text-slate-400">
-                  <span className="material-symbols-rounded text-[48px] mb-3 text-slate-300">
-                    support_agent
-                  </span>
-                  <p className="text-sm font-medium">No hay mensajes de soporte.</p>
-                </div>
-              ) : (
-                filteredSupportChats.map((chat) => {
-                  const active = chat.id === selectedSupportChat?.id;
-                  const clientUser =
-                    chat.user1?.email === "info@luminuslatam.com" ? chat.user2 : chat.user1;
+          <div className="grid grid-cols-[1.5fr_110px] border-b border-slate-200/80 bg-slate-50/80 px-4 py-2.5 text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500 shrink-0">
+            <span>Usuario</span>
+            <span>Actividad</span>
+          </div>
 
-                  return (
-                    <button
-                      key={chat.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedSupportChatId(chat.id);
-                        setShowMobileDetail(true);
-                      }}
-                      className={`grid w-full grid-cols-[1.5fr_120px] items-center px-4 py-3.5 text-left text-xs transition outline-none cursor-pointer border-y-0 border-r-0 ${
-                        active
-                          ? "bg-slate-100/90 font-semibold border-l-4 border-slate-900"
-                          : "bg-white border-l-4 border-transparent hover:bg-slate-50"
-                      }`}
-                    >
-                      <span className="flex min-w-0 items-center gap-3 pr-2">
-                        {clientUser?.avatarUrl ? (
-                          <img
-                            src={clientUser.avatarUrl}
-                            alt=""
-                            className="h-9 w-9 rounded-xl object-cover shrink-0"
-                          />
-                        ) : (
-                          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-[13px] font-bold text-slate-600 uppercase shrink-0">
-                            {(clientUser?.name || "?").slice(0, 1).toUpperCase()}
-                          </span>
-                        )}
-                        <span className="min-w-0">
-                          <span className="block truncate font-bold text-slate-900 text-xs">
-                            {clientUser?.name || "Usuario de Soporte"}
-                          </span>
-                          <span className="block truncate text-[11px] text-slate-500">
-                            {clientUser?.email || "Sin email"}
-                          </span>
+          <div className="divide-y divide-slate-100 flex-1 overflow-y-auto min-h-0">
+            {filteredSupportChats.length === 0 ? (
+              <EmptyState
+                icon={<Headset className="w-5 h-5" />}
+                title="Sin mensajes de soporte"
+              />
+            ) : (
+              filteredSupportChats.map((chat) => {
+                const active = chat.id === selectedSupportChat?.id;
+                const clientUser =
+                  chat.user1?.email === "info@luminuslatam.com" ? chat.user2 : chat.user1;
+
+                return (
+                  <button
+                    key={chat.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedSupportChatId(chat.id);
+                      setShowMobileDetail(true);
+                    }}
+                    className={`grid w-full grid-cols-[1.5fr_110px] items-center px-4 py-3 text-left transition-colors outline-none cursor-pointer border-none ${
+                      active ? "bg-slate-100" : "bg-white hover:bg-slate-50"
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-3 pr-2">
+                      {clientUser?.avatarUrl ? (
+                        <img
+                          src={clientUser.avatarUrl}
+                          alt=""
+                          className="h-9 w-9 rounded-xl object-cover shrink-0"
+                        />
+                      ) : (
+                        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-label font-bold text-slate-600 uppercase shrink-0">
+                          {(clientUser?.name || "?").slice(0, 1).toUpperCase()}
+                        </span>
+                      )}
+                      <span className="min-w-0">
+                        <span className="block truncate text-label font-semibold text-slate-900">
+                          {clientUser?.name || "Usuario de Soporte"}
+                        </span>
+                        <span className="block truncate text-meta text-slate-500">
+                          {clientUser?.email || "Sin email"}
                         </span>
                       </span>
+                    </span>
 
-                      <span className="text-slate-500 text-xs font-sans">
-                        {formatDate(chat.updatedAt || chat.createdAt)}
-                      </span>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          </AdminCard>
-        </div>
+                    <span className="text-meta text-slate-500">
+                      {formatDate(chat.updatedAt || chat.createdAt)}
+                    </span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </AdminCard>
 
-        {/* Right Column: Chat view & Reply form */}
+        {/* Right: Chat View & Reply */}
         {selectedSupportChat ? (
-          <AdminCard className={`${showMobileDetail ? "flex" : "hidden xl:flex"} flex-col h-[700px] relative`}>
-            {/* Mobile Sticky Back Button Header */}
-            <div className="xl:hidden p-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+          <AdminCard className={`${showMobileDetail ? "flex" : "hidden lg:flex"} flex-col min-w-0 h-full overflow-hidden`}>
+            <div className="lg:hidden p-3 bg-slate-900 text-white flex items-center shrink-0">
               <button
                 type="button"
                 onClick={() => setShowMobileDetail(false)}
-                className="flex items-center gap-2 text-xs font-bold text-white hover:text-slate-200 cursor-pointer bg-transparent border-none"
+                className="flex items-center gap-2 text-label text-white hover:text-slate-200 cursor-pointer bg-transparent border-none"
               >
-                <span className="material-symbols-rounded text-[18px]">arrow_back</span>
-                <span>Volver a la lista de chats</span>
+                <ArrowLeft className="w-4 h-4" />
+                <span>Volver a la lista</span>
               </button>
             </div>
-            {/* Header */}
-            <div className="border-b border-slate-200/80 p-5 shrink-0 bg-slate-50/50 flex items-center justify-between">
-              <div>
-                <h3 className="font-bold text-slate-900 text-sm font-jakarta">
+
+            <div className="border-b border-slate-200/80 px-5 py-4 shrink-0 bg-white flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="text-title-section text-slate-900 truncate">
                   {selectedSupportChat.user1?.email === "info@luminuslatam.com"
                     ? selectedSupportChat.user2?.name
                     : selectedSupportChat.user1?.name}
-                </h3>
-                <p className="text-[11.5px] text-slate-500">
+                </h2>
+                <p className="text-meta text-slate-500 truncate mt-0.5">
                   {selectedSupportChat.user1?.email === "info@luminuslatam.com"
                     ? selectedSupportChat.user2?.email
                     : selectedSupportChat.user1?.email}
                 </p>
               </div>
-              <span className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold uppercase tracking-wide bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                Soporte Directo
-              </span>
+              <AdminBadge variant="success">Soporte</AdminBadge>
             </div>
 
-            {/* Messages Content */}
-            <div className="flex-1 bg-[#F8FAFC] p-4 overflow-y-auto flex flex-col gap-3">
+            <div className="flex-1 bg-slate-50 p-4 overflow-y-auto flex flex-col gap-3 min-h-0">
               {!selectedSupportChat.messages || selectedSupportChat.messages.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-full text-slate-400">
-                  <span className="material-symbols-rounded text-[40px] mb-2 text-slate-300">chat</span>
-                  <p className="text-xs font-medium">No hay mensajes en este chat.</p>
-                </div>
+                <EmptyState
+                  icon={<MessageSquare className="w-5 h-5" />}
+                  title="Sin mensajes"
+                />
               ) : (
                 selectedSupportChat.messages.map((msg: any, idx: number) => {
                   const isLuminusAdmin =
@@ -242,18 +239,18 @@ export function SupportChatsTab({ supportChats, setSupportChats }: SupportChatsT
                       }`}
                     >
                       <div className="flex items-center gap-1.5 px-1">
-                        <span className="text-[10px] font-bold text-slate-500">
+                        <span className="text-meta font-semibold text-slate-600">
                           {isLuminusAdmin ? "Soporte LUMINUS" : "Usuario"}
                         </span>
-                        <span className="text-[9.5px] text-slate-400 font-sans">
+                        <span className="text-meta text-slate-400">
                           {formatShortTime(msg.createdAt)}
                         </span>
                       </div>
                       <div
-                        className={`rounded-2xl px-4 py-2.5 text-[13px] leading-relaxed shadow-xs ${
+                        className={`rounded-2xl px-4 py-2.5 text-body leading-relaxed ${
                           isLuminusAdmin
-                            ? "bg-black text-white rounded-tr-xs"
-                            : "bg-white border border-slate-200 text-slate-900 rounded-tl-xs"
+                            ? "bg-slate-900 text-white"
+                            : "bg-white border border-slate-200/90 text-slate-900"
                         }`}
                       >
                         {msg.content || msg.text || msg.body}
@@ -264,30 +261,34 @@ export function SupportChatsTab({ supportChats, setSupportChats }: SupportChatsT
               )}
             </div>
 
-            {/* Reply Form */}
-            <form onSubmit={sendSupportReply} className="p-3 border-t border-slate-200/80 bg-white flex gap-2">
-              <input
-                type="text"
-                value={replyText}
-                onChange={(e) => setReplyText(e.target.value)}
-                placeholder="Escribe una respuesta de soporte..."
-                className="flex-1 h-10 px-3.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-black bg-slate-50"
-              />
+            <form onSubmit={sendSupportReply} className="p-3 border-t border-slate-200/80 bg-white flex items-center gap-2 shrink-0">
+              <div className="flex-1 min-w-0">
+                <InputField
+                  value={replyText}
+                  onChange={(e) => setReplyText(e.target.value)}
+                  placeholder="Respuesta de soporte"
+                  className="!h-10"
+                />
+              </div>
               <Button
                 type="submit"
+                variant="primary"
+                size="md"
                 disabled={isSendingReply || !replyText.trim()}
-                className="!h-10 px-4 bg-black hover:bg-slate-800 text-white text-xs font-bold shrink-0 rounded-xl border-none"
               >
                 {isSendingReply ? "Enviando..." : "Responder"}
               </Button>
             </form>
           </AdminCard>
         ) : (
-          <AdminCard className="flex items-center justify-center p-8 text-center text-slate-400 h-[700px]">
-            <p className="text-sm font-medium">Selecciona un chat de soporte para responder.</p>
+          <AdminCard className="hidden lg:flex items-center justify-center p-8 h-full">
+            <EmptyState
+              icon={<Headset className="w-5 h-5" />}
+              title="Selecciona un chat"
+            />
           </AdminCard>
         )}
-      </section>
-    </div>
+      </div>
+    </AdminPageShell>
   );
 }

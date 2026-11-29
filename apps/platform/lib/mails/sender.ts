@@ -1277,18 +1277,22 @@ export async function sendContactNotificationEmail(data: ContactNotificationPayl
 
   let dynamicRecipients: string[] | null = null;
   try {
-    const { getContactRecipients } = await import("../contactRecipients");
-    dynamicRecipients = await getContactRecipients();
+    const { getActiveAdminNotificationEmails } = await import("../admin/notifications");
+    dynamicRecipients = await getActiveAdminNotificationEmails();
   } catch (err) {
     console.warn("[sendContactNotificationEmail] Could not load dynamic recipients:", err);
   }
 
   const toAddresses =
-    dynamicRecipients && dynamicRecipients.length > 0
+    dynamicRecipients !== null
       ? dynamicRecipients
       : envRecipients && envRecipients.length > 0
       ? envRecipients
       : DEFAULT_CONTACT_RECIPIENTS;
+
+  if (toAddresses.length === 0) {
+    return { success: true, skipped: true };
+  }
 
   const subject = `[LUMINUS Contacto] ${data.motivo} - ${data.nombre} ${data.apellido}`;
 
@@ -1480,7 +1484,6 @@ export async function sendRegistrationErrorAlertEmail(data: {
   }
 }
 
-
 export async function sendIntroSessionEmail(
   toEmail: string,
   options: IntroSessionEmailOptions
@@ -1635,6 +1638,122 @@ export async function sendIntroSessionEmail(
   } catch (error: any) {
     console.error("[SES ERROR] Failed to send intro session email:", error);
     await logSentEmail(toEmail, subject, htmlBody, {
+      status: "FAILED",
+      errorDetails: error?.message || String(error),
+      metadata: baseMetadata,
+    });
+    return { success: false, error: error?.message };
+  }
+}
+
+export interface AdminAlertEmailOptions {
+  toAddresses: string[];
+  subject: string;
+  title: string;
+  body: string;
+  actionLabel?: string;
+  actionUrl?: string;
+}
+
+export async function sendAdminAlertEmail(options: AdminAlertEmailOptions) {
+  const toAddresses = options.toAddresses.map((e) => e.trim()).filter(Boolean);
+  if (toAddresses.length === 0) {
+    return { success: true, skipped: true };
+  }
+
+  const startTime = new Date().toISOString();
+  const rawFrom = process.env.SES_FROM_EMAIL || process.env.NOTIFICATION_FROM_EMAIL || "info@luminuslatam.com";
+  const fromEmail = formatSenderAddress(rawFrom, "LUMINUS Admin");
+  const region = process.env.SES_REGION || process.env.AWS_REGION || "us-east-1";
+  const configurationSet = process.env.SES_CONFIGURATION_NOTIFICACIONES || undefined;
+
+  const actionHtml = options.actionUrl
+    ? `<p style="margin:24px 0 0;"><a href="${options.actionUrl}" style="display:inline-block;padding:10px 18px;background:#0f172a;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;font-size:14px;">${options.actionLabel || "Ver en Admin"}</a></p>`
+    : "";
+
+  const htmlBody = `
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;color:#0f172a;">
+      <p style="margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#64748b;">LUMINUS Admin</p>
+      <h2 style="margin:0 0 12px;font-size:18px;line-height:1.3;color:#0f172a;">${options.title}</h2>
+      <p style="margin:0;font-size:14px;line-height:1.6;color:#334155;">${options.body}</p>
+      ${actionHtml}
+    </div>
+  `;
+
+  const textBody = `${options.title}\n\n${options.body}${options.actionUrl ? `\n\n${options.actionUrl}` : ""}`;
+
+  writeLocalEmailPreview(toAddresses.join(", "), options.subject, htmlBody);
+
+  const baseMetadata: any = {
+    sender: fromEmail,
+    region,
+    configurationSet,
+    recipients: toAddresses,
+    timeline: [
+      { step: "Alerta de administrador generada", timestamp: startTime, success: true },
+    ],
+  };
+
+  if (!isSesConfigured()) {
+    const endTime = new Date().toISOString();
+    baseMetadata.rawLog = buildRawLog({
+      action: "Notificación de Administrador",
+      recipient: toAddresses.join(", "),
+      sender: fromEmail,
+      subject: options.subject,
+      region,
+      configurationSet,
+      status: "LOCAL_PREVIEW",
+      startTime,
+      endTime,
+    });
+    await logSentEmail(toAddresses.join(", "), options.subject, htmlBody, {
+      status: "LOCAL_PREVIEW",
+      metadata: baseMetadata,
+    });
+    return { success: true, mode: "local-preview" };
+  }
+
+  const sesClient = getSesV2Client();
+  const command = new SendEmailCommand({
+    FromEmailAddress: fromEmail,
+    Destination: { ToAddresses: toAddresses },
+    Content: {
+      Simple: {
+        Subject: { Data: options.subject, Charset: "UTF-8" },
+        Body: {
+          Html: { Data: htmlBody, Charset: "UTF-8" },
+          Text: { Data: textBody, Charset: "UTF-8" },
+        },
+      },
+    },
+    ...(configurationSet && { ConfigurationSetName: configurationSet }),
+  });
+
+  try {
+    const response = await sesClient.send(command);
+    const endTime = new Date().toISOString();
+    baseMetadata.rawLog = buildRawLog({
+      action: "Notificación de Administrador",
+      recipient: toAddresses.join(", "),
+      sender: fromEmail,
+      subject: options.subject,
+      region,
+      configurationSet,
+      status: "SUCCESS",
+      messageId: response.MessageId || null,
+      startTime,
+      endTime,
+    });
+    await logSentEmail(toAddresses.join(", "), options.subject, htmlBody, {
+      status: "SUCCESS",
+      messageId: response.MessageId || null,
+      metadata: baseMetadata,
+    });
+    return { success: true, messageId: response.MessageId };
+  } catch (error: any) {
+    console.error("[SES ERROR] Failed to send admin alert email:", error);
+    await logSentEmail(toAddresses.join(", "), options.subject, htmlBody, {
       status: "FAILED",
       errorDetails: error?.message || String(error),
       metadata: baseMetadata,

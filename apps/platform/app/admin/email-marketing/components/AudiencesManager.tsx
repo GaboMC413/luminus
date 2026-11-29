@@ -10,6 +10,7 @@ import {
 } from "@/lib/marketing/types";
 import { AudienceBuilderModal } from "./AudienceBuilderModal";
 import { AudiencePreviewModal } from "./AudiencePreviewModal";
+import { useAdminFeedback } from "../../components/AdminFeedbackProvider";
 
 interface AudiencesManagerProps {
   audiences: MarketingAudienceDTO[];
@@ -59,6 +60,7 @@ export function AudiencesManager({
   onAudiencesChanged,
   onUseInCampaign,
 }: AudiencesManagerProps) {
+  const { notify, confirm } = useAdminFeedback();
   const [builderOpen, setBuilderOpen] = useState(false);
   const [editing, setEditing] = useState<MarketingAudienceDTO | null>(null);
   const [previewTarget, setPreviewTarget] = useState<{
@@ -90,11 +92,22 @@ export function AudiencesManager({
 
   const handleDelete = async (aud: MarketingAudienceDTO) => {
     if (aud.isSystem) return;
-    if (!confirm(`¿Eliminar la audiencia "${aud.name}"?`)) return;
+    const confirmed = await confirm({
+      title: "Eliminar audiencia",
+      message: `¿Eliminar la audiencia "${aud.name}"?`,
+      confirmLabel: "Eliminar",
+      variant: "danger",
+    });
+    if (!confirmed) return;
     const res = await fetch(`/api/admin/email-marketing/audiences?id=${aud.id}`, {
       method: "DELETE",
     });
-    if (res.ok) onAudiencesChanged();
+    if (res.ok) {
+      onAudiencesChanged();
+      notify({ type: "success", title: "Audiencia eliminada", message: aud.name });
+    } else {
+      notify({ type: "error", title: "Error al eliminar", message: "No se pudo eliminar la audiencia." });
+    }
   };
 
   return (

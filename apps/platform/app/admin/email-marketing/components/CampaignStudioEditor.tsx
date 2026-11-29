@@ -30,6 +30,7 @@ import {
 } from "@/lib/marketing/types";
 import { AudienceBuilderModal } from "./AudienceBuilderModal";
 import { AudiencePreviewModal } from "./AudiencePreviewModal";
+import { useAdminFeedback } from "../../components/AdminFeedbackProvider";
 
 interface CampaignStudioEditorProps {
   campaign: MarketingCampaignDTO;
@@ -52,14 +53,13 @@ export function CampaignStudioEditor({
   onDuplicated,
   onGoToSend,
 }: CampaignStudioEditorProps) {
+  const { notify, confirm } = useAdminFeedback();
   const [draft, setDraft] = useState<MarketingCampaignDTO>(campaign);
   const [editorMode, setEditorMode] = useState<"split" | "code" | "preview">("split");
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">("desktop");
   const [saving, setSaving] = useState(false);
-  const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [testEmail, setTestEmail] = useState("gabrielmedcap@hotmail.com");
   const [sendingTest, setSendingTest] = useState(false);
-  const [testNotice, setTestNotice] = useState<{ ok: boolean; msg: string } | null>(null);
   const [audienceBuilderOpen, setAudienceBuilderOpen] = useState(false);
   const [editingAudienceTarget, setEditingAudienceTarget] =
     useState<MarketingAudienceDTO | null>(null);
@@ -81,7 +81,11 @@ export function CampaignStudioEditor({
 
   const handleSave = async (silent = false): Promise<MarketingCampaignDTO | null> => {
     if (!draft.subject.trim()) {
-      alert("El asunto es obligatorio.");
+      notify({
+        type: "warning",
+        title: "Asunto obligatorio",
+        message: "Ingresa un asunto antes de guardar la campaña.",
+      });
       return null;
     }
     setSaving(true);
@@ -109,14 +113,17 @@ export function CampaignStudioEditor({
         data = { error: `Error del servidor (HTTP ${res.status}).` };
       }
       if (!res.ok) {
-        alert(data.error || "Error al guardar la campaña.");
+        notify({
+          type: "error",
+          title: "Error al guardar",
+          message: data.error || "Error al guardar la campaña.",
+        });
         return null;
       }
       setDraft(data.campaign);
       onSaved(data.campaign);
       if (!silent) {
-        setSaveNotice("Borrador guardado");
-        setTimeout(() => setSaveNotice(null), 2500);
+        notify({ type: "success", title: "Borrador guardado" });
       }
       return data.campaign;
     } finally {
@@ -167,7 +174,6 @@ export function CampaignStudioEditor({
 
   const handleSendTest = async () => {
     setSendingTest(true);
-    setTestNotice(null);
     try {
       const res = await fetch("/api/admin/email-marketing/send-test", {
         method: "POST",
@@ -189,10 +195,19 @@ export function CampaignStudioEditor({
       } catch {
         data = { error: `Error del servidor (HTTP ${res.status}).` };
       }
-      setTestNotice({
-        ok: res.ok && data.success,
-        msg: res.ok && data.success ? `Enviado (${data.messageId})` : data.error || "Error al enviar prueba",
-      });
+      if (res.ok && data.success) {
+        notify({
+          type: "success",
+          title: "Correo de prueba enviado",
+          message: `Enviado a ${testEmail}`,
+        });
+      } else {
+        notify({
+          type: "error",
+          title: "Error al enviar prueba",
+          message: data.error || "No se pudo enviar el correo de prueba.",
+        });
+      }
     } finally {
       setSendingTest(false);
     }
@@ -230,9 +245,6 @@ export function CampaignStudioEditor({
               >
                 {isReadOnly ? "Enviada (Solo lectura)" : "Borrador editable"}
               </span>
-              {saveNotice && (
-                <span className="text-xs font-semibold text-emerald-600">{saveNotice}</span>
-              )}
             </div>
           </div>
         </div>
@@ -386,10 +398,17 @@ export function CampaignStudioEditor({
             value=""
             placeholder="Cargar..."
             options={templates.map((t) => ({ value: t.id, label: t.name }))}
-            onSelect={(id) => {
+            onSelect={async (id) => {
               if (isReadOnly) return;
               const found = templates.find((t) => t.id === id);
-              if (found && confirm("¿Reemplazar el HTML actual con esta plantilla?")) {
+              if (!found) return;
+              const confirmed = await confirm({
+                title: "Reemplazar HTML",
+                message: "¿Reemplazar el HTML actual con esta plantilla?",
+                confirmLabel: "Reemplazar",
+                variant: "warning",
+              });
+              if (confirmed) {
                 setDraft({
                   ...draft,
                   subject: draft.subject || found.subject,
@@ -493,18 +512,6 @@ export function CampaignStudioEditor({
           </button>
         </div>
       </div>
-
-      {testNotice && (
-        <div
-          className={`px-4 py-2.5 rounded-xl text-xs font-semibold border ${
-            testNotice.ok
-              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-              : "bg-rose-50 text-rose-800 border-rose-200"
-          }`}
-        >
-          {testNotice.msg}
-        </div>
-      )}
 
       {/* Main Split / Single Canvas */}
       <div

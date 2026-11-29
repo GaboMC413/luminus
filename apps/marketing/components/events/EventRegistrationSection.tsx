@@ -330,7 +330,7 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
           </div>
 
           {/* 2. Título */}
-          <h2 className="text-3xl sm:text-4xl font-normal tracking-tight text-slate-900 leading-[44px]">
+          <h2 className="text-3xl sm:text-4xl font-normal tracking-tight text-slate-900 leading-tight sm:leading-[44px]">
             {event.title}
           </h2>
 
@@ -362,7 +362,7 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
           <div className="flex items-center gap-3">
             <button
               onClick={handleOpenModal}
-              className="w-full sm:w-auto h-12 px-8 bg-black hover:bg-slate-800 text-white font-normal rounded-2xl text-base transition-colors text-center cursor-pointer flex items-center justify-center shadow-sm"
+              className="flex-1 sm:flex-initial sm:w-auto min-h-12 px-5 sm:px-8 py-3 bg-black hover:bg-slate-800 text-white font-normal rounded-2xl text-sm sm:text-base transition-colors text-center cursor-pointer flex items-center justify-center shadow-sm"
             >
               <span>Inscribirme a este evento</span>
             </button>
@@ -397,7 +397,7 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
           <div className="pt-2 flex items-center gap-3">
             <button
               onClick={handleOpenModal}
-              className="w-full sm:w-auto h-12 px-8 bg-black hover:bg-slate-800 text-white font-normal rounded-2xl text-base transition-colors text-center cursor-pointer flex items-center justify-center shadow-sm"
+              className="flex-1 sm:flex-initial sm:w-auto min-h-12 px-5 sm:px-8 py-3 bg-black hover:bg-slate-800 text-white font-normal rounded-2xl text-sm sm:text-base transition-colors text-center cursor-pointer flex items-center justify-center shadow-sm"
             >
               <span>Inscribirme a este evento</span>
             </button>

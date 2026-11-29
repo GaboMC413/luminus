@@ -115,7 +115,6 @@ export function InterviewsSection({
   const defaultSubtitle = subtitle || (isGrid ? "Entrevistas y conversaciones con especialistas de distintas disciplinas." : undefined);
 
   const carouselRef = useRef<HTMLDivElement>(null);
-  const spacerRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
   const [activeCategory, setActiveCategory] = useState("Todos");
@@ -338,8 +337,7 @@ export function InterviewsSection({
   const checkScroll = () => {
     if (carouselRef.current) {
       const { scrollLeft, scrollWidth, clientWidth } = carouselRef.current;
-      const spacerW = spacerRef.current?.offsetWidth ?? 0;
-      setCanScrollLeft(scrollLeft > spacerW + 5);
+      setCanScrollLeft(scrollLeft > 5);
       setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 10);
     }
   };
@@ -413,7 +411,7 @@ export function InterviewsSection({
                 return (
                   <div
                     key={item.id || ytId || item.title}
-                    className="w-full h-[390px] bg-white rounded-2xl border border-slate-200 hover:border-slate-300 transition-colors overflow-hidden flex flex-col group shadow-none"
+                    className="w-full h-full bg-white rounded-2xl border border-slate-200 hover:border-slate-300 transition-colors overflow-hidden flex flex-col group shadow-none"
                   >
                     <Link
                       href={cardHref}
@@ -576,20 +574,14 @@ export function InterviewsSection({
           <>
             <div
               ref={carouselRef}
-              className="flex items-start gap-6 sm:gap-8 overflow-x-auto scroll-smooth py-2 snap-x snap-mandatory"
+              className="flex items-stretch gap-6 sm:gap-8 overflow-x-auto scroll-smooth py-2 snap-x snap-mandatory [--carousel-gutter:1rem] md:[--carousel-gutter:2.5rem]"
               style={{
                 scrollbarWidth: "none",
                 msOverflowStyle: "none",
-                paddingRight: "max(1rem, calc((100vw - 1440px) / 2 + 2.5rem))",
-                scrollPaddingLeft: "max(1rem, calc((100vw - 1440px) / 2 + 2.5rem))",
+                paddingInline: "max(var(--carousel-gutter), calc((100% - 1440px) / 2 + var(--carousel-gutter)))",
+                scrollPaddingLeft: "max(var(--carousel-gutter), calc((100% - 1440px) / 2 + var(--carousel-gutter)))",
               }}
             >
-              <div
-                ref={spacerRef}
-                aria-hidden
-                className="shrink-0"
-                style={{ width: "max(1rem, calc((100vw - 1440px) / 2 + 2.5rem))" }}
-              />
               {filteredItems.map((item) => {
                 const ytId = item.youtube_id || getYoutubeId(item.link) || '';
                 const isUpcomingEvent = checkIsUpcoming(item);
@@ -612,7 +604,7 @@ export function InterviewsSection({
                   <div
                     key={item.id || ytId || item.title}
                     data-card
-                    className="w-[300px] sm:w-[384px] h-[390px] bg-white rounded-2xl border border-slate-200 hover:border-slate-300 transition-colors overflow-hidden flex flex-col shrink-0 snap-start group shadow-none"
+                    className="w-[min(300px,calc(100vw-3rem))] sm:w-[384px] min-h-[370px] bg-white rounded-2xl border border-slate-200 hover:border-slate-300 transition-colors overflow-hidden flex flex-col shrink-0 snap-start group shadow-none"
                   >
                     <Link
                       href={cardHref}
@@ -710,10 +702,9 @@ export function InterviewsSection({
             </div>
 
             <div
-              className="flex justify-between items-center"
+              className="flex justify-between items-center gap-3 [--carousel-gutter:1rem] md:[--carousel-gutter:2.5rem]"
               style={{
-                paddingLeft: "max(1rem, calc((100vw - 1440px) / 2 + 2.5rem))",
-                paddingRight: "max(1rem, calc((100vw - 1440px) / 2 + 2.5rem))",
+                paddingInline: "max(var(--carousel-gutter), calc((100% - 1440px) / 2 + var(--carousel-gutter)))",
               }}
             >
               <button

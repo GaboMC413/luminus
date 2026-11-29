@@ -406,6 +406,21 @@ export async function GET(request: Request) {
           include: { profile: true },
         });
 
+    if (!existingUser) {
+      const { notifyAdmin } = await import("@/lib/admin/notifications");
+      await notifyAdmin({
+        type: "user_registered",
+        title: "Nuevo usuario registrado",
+        body: `${fullName || email} (${email}) se registró vía ${federatedProvider.authProvider}.`,
+        targetTab: "usuarios",
+        metadata: {
+          userId: user.id,
+          email,
+          provider: federatedProvider.authProvider,
+        },
+      });
+    }
+
     if (federatedProvider.externalProvider && federatedProvider.externalProviderSubject) {
       await prisma.userIdentity.upsert({
         where: {

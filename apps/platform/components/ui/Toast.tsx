@@ -2,14 +2,14 @@
 
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { CheckCircle2, AlertCircle, Info, X } from "lucide-react";
+import { CheckCircle2, AlertCircle, AlertTriangle, Info, X } from "lucide-react";
 
 export interface ToastProps {
   isOpen: boolean;
   onClose: () => void;
   title: string;
   message?: string;
-  type?: "success" | "error" | "info";
+  type?: "success" | "error" | "warning" | "info";
   autoCloseMs?: number;
 }
 
@@ -47,6 +47,11 @@ export function Toast({
       icon: <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />,
       border: "border-rose-200",
       bgBadge: "bg-rose-50 text-rose-700",
+    },
+    warning: {
+      icon: <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />,
+      border: "border-amber-200",
+      bgBadge: "bg-amber-50 text-amber-700",
     },
     info: {
       icon: <Info className="w-5 h-5 text-indigo-600 shrink-0 mt-0.5" />,

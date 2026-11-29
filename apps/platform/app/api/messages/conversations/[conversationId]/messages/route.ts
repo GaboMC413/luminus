@@ -202,7 +202,10 @@ export async function POST(request: Request, props: { params: Promise<{ conversa
         conversationId,
         userId: { not: session.userId },
       },
-      select: { userId: true },
+      select: {
+        userId: true,
+        user: { select: { email: true } },
+      },
     });
 
     if (otherParticipants.length > 0) {
@@ -254,6 +257,21 @@ export async function POST(request: Request, props: { params: Promise<{ conversa
 
       return created;
     });
+
+    const isSupportConversation =
+      session.email !== "info@luminuslatam.com" &&
+      otherParticipants.some((p: any) => p.user?.email === "info@luminuslatam.com");
+
+    if (isSupportConversation) {
+      const { notifyAdmin } = await import("@/lib/admin/notifications");
+      await notifyAdmin({
+        type: "support_message",
+        title: "Nuevo mensaje de soporte",
+        body: `${session.email}: ${messageBody.slice(0, 140)}`,
+        targetTab: "soporte",
+        metadata: { conversationId, userId: session.userId },
+      });
+    }
 
     return NextResponse.json({
       message: serializeMessage(message),

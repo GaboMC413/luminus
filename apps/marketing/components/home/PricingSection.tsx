@@ -26,7 +26,7 @@ export function PricingSection() {
         <div className="w-full max-w-[1080px] grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch pt-4">
 
           {/* Card 1: Mecenas Mensual */}
-          <div className="p-8 bg-white rounded-2xl flex flex-col justify-between items-start gap-6 border border-slate-200/80 shadow-sm">
+          <div className="p-6 sm:p-8 bg-white rounded-2xl flex flex-col justify-between items-start gap-6 border border-slate-200/80 shadow-sm">
             <div className="w-full flex flex-col justify-start items-start gap-4">
 
               {/* Badge */}
@@ -65,11 +65,11 @@ export function PricingSection() {
           </div>
 
           {/* Card 2: Mecenas Anual */}
-          <div className="p-8 bg-white rounded-2xl flex flex-col justify-between items-start gap-6 border border-slate-200/80 shadow-sm">
+          <div className="p-6 sm:p-8 bg-white rounded-2xl flex flex-col justify-between items-start gap-6 border border-slate-200/80 shadow-sm">
             <div className="w-full flex flex-col justify-start items-start gap-4">
 
               {/* Header Badge & Discount */}
-              <div className="w-full inline-flex justify-between items-center">
+              <div className="w-full flex flex-wrap justify-between items-center gap-2">
                 <div className="px-3 py-1 bg-black rounded-2xl flex justify-center items-center gap-2.5">
                   <span className="text-white text-xs font-medium uppercase leading-5 tracking-wider">
                     Mecenas Anual

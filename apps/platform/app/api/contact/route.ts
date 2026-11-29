@@ -110,6 +110,21 @@ export async function POST(req: Request) {
       );
     }
 
+    const { notifyAdmin } = await import("@/lib/admin/notifications");
+    await notifyAdmin({
+      type: "contact_message",
+      title: `Nuevo contacto: ${cleanMotivo}`,
+      body: `${cleanNombre} ${cleanApellido} (${cleanEmail}) envió un mensaje desde la plataforma.`,
+      targetTab: "contacto",
+      skipEmail: true,
+      metadata: {
+        source: "platform",
+        id: savedMessage?.id || null,
+        email: cleanEmail,
+        motivo: cleanMotivo,
+      },
+    });
+
     return NextResponse.json({
       success: true,
       id: savedMessage?.id || null,
