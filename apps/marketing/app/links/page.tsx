@@ -186,6 +186,8 @@ export default async function LinksPage() {
     console.error("[Marketing /links Error]:", error);
   }
 
+  const nextEvent = upcomingEvents[0] ?? null;
+
   return (
     <main className="min-h-screen bg-white flex flex-col">
       <div className="w-full pt-14 pb-8 px-6 bg-[linear-gradient(180deg,rgba(255,255,255,0.75)_0%,#ffffff_100%),linear-gradient(90deg,#FF7700_0%,#E855C8_33%,#0450FB_66%,#A8C800_100%)]">
@@ -203,7 +205,64 @@ export default async function LinksPage() {
         </div>
       </div>
 
-      <div className="w-full max-w-md mx-auto px-6 pb-16 pt-2 flex-1 flex flex-col gap-10">
+      <div className="w-full max-w-md mx-auto px-6 pb-16 pt-2 flex-1 flex flex-col gap-6">
+        {nextEvent && (() => {
+          const eventSlug = nextEvent.slug || nextEvent.id;
+          const coverUrl = nextEvent.coverUrl || nextEvent.cover_url || "/placeholder-video.jpg";
+          const metaText = formatUpcomingMeta(nextEvent.date, nextEvent.timeText || nextEvent.time_text);
+
+          return (
+            <div className="w-full bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-2xl overflow-hidden transition-colors flex flex-col shadow-none">
+              <Link
+                href={`/proximasfechas/${eventSlug}`}
+                className="w-full aspect-video relative overflow-hidden bg-slate-100 block"
+              >
+                <Image
+                  src={coverUrl}
+                  alt={nextEvent.title}
+                  fill
+                  className="object-cover object-center"
+                  sizes="(max-width: 640px) 100vw, 448px"
+                  unoptimized
+                />
+              </Link>
+
+              <div className="p-5 flex flex-col gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  {metaText && (
+                    <span className="text-xs font-semibold text-slate-900">
+                      {metaText}
+                    </span>
+                  )}
+                  <span className="inline-flex items-center px-2.5 py-1 bg-white text-slate-700 rounded-full text-xs font-medium border border-slate-200">
+                    {nextEvent.location || "Estreno en YouTube"}
+                  </span>
+                </div>
+
+                <Link href={`/proximasfechas/${eventSlug}`} className="block">
+                  <h3 className="text-lg font-semibold text-slate-900 leading-snug hover:text-black transition-colors">
+                    {nextEvent.title}
+                  </h3>
+                </Link>
+
+                {nextEvent.speaker_name && (
+                  <p className="text-sm font-medium text-slate-600">
+                    Con {nextEvent.speaker_name}
+                  </p>
+                )}
+
+                <Link
+                  href={`/proximasfechas/${eventSlug}`}
+                  className="mt-1 w-full py-3 px-5 bg-black hover:bg-slate-800 text-white font-normal rounded-2xl text-sm transition-colors flex items-center justify-center gap-2 shadow-none"
+                >
+                  <span>Inscribirme</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+            </div>
+          );
+        })()}
+
         <nav aria-label="Links de LUMINUS" className="w-full flex flex-col gap-3.5">
           {links.map((link) => {
             const isExternal = link.url.startsWith("http://") || link.url.startsWith("https://");
@@ -246,76 +305,6 @@ export default async function LinksPage() {
             );
           })}
         </nav>
-
-        {upcomingEvents.length > 0 && (
-          <section aria-label="Próximos eventos" className="w-full flex flex-col gap-4">
-            <h2 className="text-lg font-semibold text-slate-900 tracking-tight text-center">
-              Próximos eventos
-            </h2>
-
-            <div className="flex flex-col gap-4">
-              {upcomingEvents.map((ev, index) => {
-                const eventSlug = ev.slug || ev.id;
-                const coverUrl = ev.coverUrl || ev.cover_url || "/placeholder-video.jpg";
-                const metaText = formatUpcomingMeta(ev.date, ev.timeText || ev.time_text);
-
-                return (
-                  <div
-                    key={ev.id || index}
-                    className="w-full bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-2xl overflow-hidden transition-colors flex flex-col shadow-none"
-                  >
-                    <Link
-                      href={`/proximasfechas/${eventSlug}`}
-                      className="w-full aspect-video relative overflow-hidden bg-slate-100 block"
-                    >
-                      <Image
-                        src={coverUrl}
-                        alt={ev.title}
-                        fill
-                        className="object-cover object-center"
-                        sizes="(max-width: 640px) 100vw, 448px"
-                        unoptimized
-                      />
-                    </Link>
-
-                    <div className="p-5 flex flex-col gap-3">
-                      <div className="flex flex-wrap items-center gap-2">
-                        {metaText && (
-                          <span className="text-xs font-semibold text-slate-900">
-                            {metaText}
-                          </span>
-                        )}
-                        <span className="inline-flex items-center px-2.5 py-1 bg-white text-slate-700 rounded-full text-xs font-medium border border-slate-200">
-                          {ev.location || "Estreno en YouTube"}
-                        </span>
-                      </div>
-
-                      <Link href={`/proximasfechas/${eventSlug}`} className="block">
-                        <h3 className="text-lg font-semibold text-slate-900 leading-snug hover:text-black transition-colors">
-                          {ev.title}
-                        </h3>
-                      </Link>
-
-                      {ev.speaker_name && (
-                        <p className="text-sm font-medium text-slate-600">
-                          Con {ev.speaker_name}
-                        </p>
-                      )}
-
-                      <Link
-                        href={`/proximasfechas/${eventSlug}`}
-                        className="mt-1 w-full py-3 px-5 bg-black hover:bg-slate-800 text-white font-normal rounded-2xl text-sm transition-colors flex items-center justify-center gap-2 shadow-none"
-                      >
-                        <span>Inscribirme</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </Link>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
 
         <footer className="mt-auto pt-4 text-center">
           <p className="text-sm font-normal text-slate-500">
