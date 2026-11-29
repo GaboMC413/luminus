@@ -80,6 +80,20 @@ export async function POST(request: Request) {
       );
     }
 
+    const { notifyAdmin } = await import("@platform/lib/admin/notifications");
+    await notifyAdmin({
+      type: "contact_message",
+      title: `Nuevo contacto: ${cleanMotivo}`,
+      body: `${cleanNombre} ${cleanApellido} (${cleanEmail}) envió un mensaje desde el sitio web.`,
+      targetTab: "contacto",
+      skipEmail: true,
+      metadata: {
+        source: "marketing",
+        email: cleanEmail,
+        motivo: cleanMotivo,
+      },
+    });
+
     return NextResponse.json({
       success: true,
       dbSaved: dbSuccess,
