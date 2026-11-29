@@ -291,7 +291,7 @@ export function RecordingsGrid({ events, title, subtitle }: RecordingsGridProps)
             <EventCard key={item.id || item.youtube_id || index} item={item} />
           ))
         ) : (
-          <div className="col-span-4 py-12 text-center text-slate-500">
+          <div className="col-span-full py-12 text-center text-slate-500">
             No hay grabaciones en esta categoría.
           </div>
         )}
@@ -303,7 +303,7 @@ export function RecordingsGrid({ events, title, subtitle }: RecordingsGridProps)
           <button
             onClick={() => goToPage(currentPage - 1)}
             disabled={currentPage === 1}
-            className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl flex justify-center items-center transition-all ${
+            className={`w-9 h-9 rounded-lg sm:rounded-xl flex justify-center items-center transition-all ${
               currentPage > 1
                 ? "bg-slate-200 hover:bg-slate-300 text-slate-700 cursor-pointer"
                 : "bg-slate-100 text-slate-300 cursor-not-allowed pointer-events-none"
@@ -328,7 +328,7 @@ export function RecordingsGrid({ events, title, subtitle }: RecordingsGridProps)
               <button
                 key={p}
                 onClick={() => goToPage(p)}
-                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium transition-all cursor-pointer ${
+                className={`w-9 h-9 rounded-lg sm:rounded-xl text-xs sm:text-sm font-medium transition-all cursor-pointer ${
                   isCurrent
                     ? "bg-slate-900 text-white shadow-sm"
                     : "bg-white hover:bg-slate-200 text-slate-700 border border-slate-200"
@@ -342,7 +342,7 @@ export function RecordingsGrid({ events, title, subtitle }: RecordingsGridProps)
           <button
             onClick={() => goToPage(currentPage + 1)}
             disabled={currentPage === totalPages}
-            className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl flex justify-center items-center transition-all ${
+            className={`w-9 h-9 rounded-lg sm:rounded-xl flex justify-center items-center transition-all ${
               currentPage < totalPages
                 ? "bg-slate-200 hover:bg-slate-300 text-slate-700 cursor-pointer"
                 : "bg-slate-100 text-slate-300 cursor-not-allowed pointer-events-none"

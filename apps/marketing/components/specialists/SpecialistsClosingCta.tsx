@@ -27,7 +27,7 @@ export function SpecialistsClosingCta() {
         </div>
 
         {/* Right 50% Column - Full Edge-to-Edge Image Fill */}
-        <div className="w-full lg:w-1/2 min-h-[380px] lg:min-h-[640px] relative overflow-hidden h-full">
+        <div className="w-full lg:w-1/2 aspect-[1440/1240] sm:aspect-[4/3] lg:aspect-auto lg:min-h-[640px] relative overflow-hidden">
           <Image
             src="/Photos/Luminus app - perfiles de Camila y Martín.png"
             alt="Forma parte de una red profesional de bienestar LUMINUS"

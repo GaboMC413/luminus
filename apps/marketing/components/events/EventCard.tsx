@@ -142,7 +142,7 @@ export function EventCard({ item }: EventCardProps) {
   const hasVideo = Boolean(ytId || videoLink);
 
   return (
-    <div className="w-full h-[390px] bg-white rounded-2xl border border-slate-200 hover:border-slate-300 transition-colors overflow-hidden flex flex-col group shadow-none">
+    <div className="w-full h-full bg-white rounded-2xl border border-slate-200 hover:border-slate-300 transition-colors overflow-hidden flex flex-col group shadow-none">
 
       {/* Thumbnail — edge-to-edge with matching top rounded corners */}
       {hasVideo && videoLink ? (

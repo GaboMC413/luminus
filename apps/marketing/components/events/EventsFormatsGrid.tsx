@@ -7,7 +7,7 @@ export function EventsFormatsGrid() {
 
         {/* Section Header */}
         <div className="flex flex-col items-center text-center gap-4 mx-auto">
-          <h2 className="text-3xl sm:text-4xl lg:text-[40px] font-normal tracking-tight text-slate-900 leading-[48px]">
+          <h2 className="text-3xl sm:text-4xl lg:text-[40px] font-normal tracking-tight text-slate-900 leading-tight sm:leading-[44px] lg:leading-[48px]">
             Estaremos sumando otros formatos para intercambiar y encontrarnos.
           </h2>
         </div>
@@ -17,7 +17,7 @@ export function EventsFormatsGrid() {
 
           {/* Card 1: Especialistas en Streaming */}
           <div className="bg-[#6D28D9] rounded-3xl overflow-hidden flex flex-col">
-            <div className="relative w-full h-[300px] shrink-0 overflow-hidden">
+            <div className="relative w-full aspect-[4/3] md:h-[220px] lg:h-[280px] shrink-0 overflow-hidden">
               <Image
                 src="/Photos/Pareja de hosts en estudio de podcast.png"
                 alt="Especialistas en Streaming"
@@ -27,9 +27,9 @@ export function EventsFormatsGrid() {
                 priority
               />
             </div>
-            <div className="p-8 flex flex-col justify-between gap-4 text-white flex-1">
+            <div className="p-6 lg:p-8 flex flex-col justify-between gap-4 text-white flex-1">
               <div className="flex flex-col gap-3">
-                <h3 className="text-2xl lg:text-3xl font-normal tracking-tight text-white">
+                <h3 className="text-xl lg:text-3xl font-normal tracking-tight text-white">
                   Especialistas en Streaming
                 </h3>
                 <p className="text-base font-normal text-purple-100 leading-relaxed">
@@ -46,7 +46,7 @@ export function EventsFormatsGrid() {
 
           {/* Card 2: Conversatorios Virtuales */}
           <div className="bg-[#A8C800] rounded-3xl overflow-hidden flex flex-col">
-            <div className="relative w-full h-[300px] shrink-0 overflow-hidden">
+            <div className="relative w-full aspect-[4/3] md:h-[220px] lg:h-[280px] shrink-0 overflow-hidden">
               <Image
                 src="/Photos/Videollamada grupal.png"
                 alt="Conversatorios Virtuales"
@@ -56,9 +56,9 @@ export function EventsFormatsGrid() {
                 priority
               />
             </div>
-            <div className="p-8 flex flex-col justify-between gap-4 text-white flex-1">
+            <div className="p-6 lg:p-8 flex flex-col justify-between gap-4 text-white flex-1">
               <div className="flex flex-col gap-3">
-                <h3 className="text-2xl lg:text-3xl font-normal tracking-tight text-white">
+                <h3 className="text-xl lg:text-3xl font-normal tracking-tight text-white">
                   Conversatorios Virtuales
                 </h3>
                 <p className="text-base font-normal text-white/95 leading-relaxed">
@@ -75,7 +75,7 @@ export function EventsFormatsGrid() {
 
           {/* Card 3: Experiencias Locales */}
           <div className="bg-[#E855C8] rounded-3xl overflow-hidden flex flex-col">
-            <div className="relative w-full h-[300px] shrink-0 overflow-hidden">
+            <div className="relative w-full aspect-[4/3] md:h-[220px] lg:h-[280px] shrink-0 overflow-hidden">
               <Image
                 src="/Photos/Grupo conversando en terraza.png"
                 alt="Experiencias Locales"
@@ -85,9 +85,9 @@ export function EventsFormatsGrid() {
                 priority
               />
             </div>
-            <div className="p-8 flex flex-col justify-between gap-4 text-white flex-1">
+            <div className="p-6 lg:p-8 flex flex-col justify-between gap-4 text-white flex-1">
               <div className="flex flex-col gap-3">
-                <h3 className="text-2xl lg:text-3xl font-normal tracking-tight text-white">
+                <h3 className="text-xl lg:text-3xl font-normal tracking-tight text-white">
                   Experiencias Locales
                 </h3>
                 <p className="text-base font-normal text-pink-100 leading-relaxed">

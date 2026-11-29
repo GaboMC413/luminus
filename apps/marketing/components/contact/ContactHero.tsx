@@ -82,11 +82,11 @@ export function ContactHero() {
   }
 
   return (
-    <section className="w-full py-16 md:py-24 lg:py-28 bg-black text-white overflow-hidden flex justify-center items-center">
-      <div className="w-full max-w-[1440px] mx-auto flex flex-col lg:flex-row items-start justify-between">
+    <section className="w-full py-12 sm:py-16 md:py-24 lg:py-28 bg-black text-white overflow-hidden flex justify-center items-center">
+      <div className="w-full max-w-[1440px] mx-auto px-4 md:px-10 flex flex-col lg:flex-row items-start justify-between gap-10 lg:gap-16">
 
         {/* Left Column: Black 50% */}
-        <div className="w-full lg:w-1/2 px-8 sm:px-12 lg:px-20 mb-12 lg:mb-0 flex flex-col justify-start items-start gap-6 text-left bg-black text-white">
+        <div className="w-full lg:w-1/2 flex flex-col justify-start items-start gap-6 text-left bg-black text-white">
           <h1 className="text-4xl sm:text-5xl lg:text-[52px] font-normal tracking-tight text-white leading-[1.12] max-w-[520px]">
             Conversemos
           </h1>
@@ -96,7 +96,7 @@ export function ContactHero() {
         </div>
 
         {/* Right Column: Black 50% with Contact Form */}
-        <div className="w-full lg:w-1/2 px-8 sm:px-12 lg:px-20 bg-black flex flex-col justify-start">
+        <div className="w-full lg:w-1/2 bg-black flex flex-col justify-start">
           {submitted ? (
             <div className="bg-zinc-900 rounded-2xl p-8 flex flex-col gap-4 items-center text-center border border-zinc-800 max-w-[480px] mx-auto w-full">
               <div className="text-3xl">✅</div>

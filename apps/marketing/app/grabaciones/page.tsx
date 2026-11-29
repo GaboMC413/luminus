@@ -80,7 +80,7 @@ export default async function GrabacionesListingPage() {
   return (
     <main className="w-full min-h-screen bg-white flex flex-col justify-start items-start">
       <Navbar />
-      <div className="w-full pt-[64px] flex-1 flex flex-col min-h-[110vh]">
+      <div className="w-full pt-[64px] flex-1 flex flex-col">
         <RecordingsGrid
           events={recordedEvents}
           title="Grabaciones"

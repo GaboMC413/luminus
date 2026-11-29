@@ -133,7 +133,7 @@ export function FaqAccordionList({ faqs, twoColumns = false, className = "" }: F
           {leftFaqs.map(renderItem)}
         </div>
         {rightFaqs.length > 0 && (
-          <div className="flex flex-col border-t border-slate-200">
+          <div className="flex flex-col border-t-0 lg:border-t lg:border-slate-200">
             {rightFaqs.map(renderItem)}
           </div>
         )}

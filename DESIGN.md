@@ -74,6 +74,7 @@ Colors represent state and purpose, not decorative variety.
 * **`rounded-2xl` (16px)**: Reserved for outer surface containers: `<Card>`, `<Modal>`, `<SectionHeader>` wrappers, and dropdown menus.
 * **`rounded-xl` (12px)**: Reserved for all interactive controls: Buttons, Input fields, Select triggers, and User avatars (sizes sm–lg).
 * **`rounded-full`**: Reserved for status badges ("Predeterminada", "Mecenas"), notification count pills, and circular icon buttons.
+* **Elevation (`shadow-none`)**: Surfaces, cards, layout containers, and standard buttons MUST remain flat (`shadow-none`) using subtle `border-slate-200` borders for separation. Never overuse shadows in layouts.
 
 ---
 
@@ -159,12 +160,13 @@ All data entry fields across **Sign-in**, **Sign-up**, **Specialist Onboarding**
     label="Correo electrónico"
     type="email"
     required
-    placeholder="nombre@ejemplo.com"
+    placeholder="Correo electrónico"
     value={email}
     onChange={(e) => setEmail(e.target.value)}
     error={errors.email}
   />
   ```
+* **Placeholder Rule**: NEVER include examples (`ej.`, `e.g.`, sample emails, sample URLs, or sample names) inside `placeholder` attributes. Use plain field labels only.
 
 #### 3.2.2 Dropdowns & Selects (`<SelectInput />`)
 * **Component Path**: `@/components/ui/SelectInput.tsx`

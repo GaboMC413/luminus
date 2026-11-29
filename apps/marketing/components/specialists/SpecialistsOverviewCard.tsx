@@ -8,7 +8,7 @@ export function SpecialistsOverviewCard() {
         <div className="w-full flex flex-col lg:flex-row min-h-[640px] rounded-3xl overflow-hidden border border-slate-200/80 shadow-xs">
 
           {/* Left 50% Column: Warm Sand Background with Full-Bleed Mockup */}
-          <div className="w-full lg:w-1/2 relative bg-luminus-tangerine-light min-h-[380px] lg:min-h-[640px] overflow-hidden">
+          <div className="w-full lg:w-1/2 relative bg-luminus-tangerine-light aspect-[1440/1240] sm:aspect-[4/3] lg:aspect-auto lg:min-h-[640px] overflow-hidden">
             <Image
               src="/Photos/Luminus app - directorio y perfil especialista.png"
               alt="Directorio y Perfil Especialista LUMINUS"
