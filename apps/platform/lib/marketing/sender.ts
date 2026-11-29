@@ -150,6 +150,26 @@ export async function syncAwsSuppressionListToDb(): Promise<SuppressionSyncResul
   };
 }
 
+async function sendWithOptionalConfigSet(
+  sesClient: ReturnType<typeof getSesV2Client>,
+  input: Omit<ConstructorParameters<typeof SendEmailCommand>[0], "ConfigurationSetName">,
+  configurationSet?: string
+) {
+  try {
+    return await sesClient.send(
+      new SendEmailCommand({
+        ...input,
+        ...(configurationSet ? { ConfigurationSetName: configurationSet } : {}),
+      })
+    );
+  } catch (err: any) {
+    if (configurationSet && err?.name === "ConfigurationSetDoesNotExistException") {
+      return await sesClient.send(new SendEmailCommand(input));
+    }
+    throw err;
+  }
+}
+
 export async function sendCampaignTestEmails(params: {
   toEmail: string;
   subject: string;
@@ -174,7 +194,7 @@ export async function sendCampaignTestEmails(params: {
 
   const sesClient = getSesV2Client();
   const formattedSender = formatSenderAddress(params.fromEmail, params.fromName);
-  const configurationSet = process.env.SES_CONFIGURATION_MARKETING || "luminus-marketing";
+  const configurationSet = process.env.SES_CONFIGURATION_MARKETING?.trim() || "";
   const syncedHtml = syncPreheaderHtml(params.htmlContent, params.previewText);
   const validCampaignId =
     params.campaignId && /^[0-9a-f-]{36}$/i.test(params.campaignId) ? params.campaignId : null;
@@ -201,36 +221,46 @@ export async function sendCampaignTestEmails(params: {
     const trackedHtml = injectTracking(renderedHtml, log.id);
     const { apiUrl, mailtoUrl } = generateUnsubscribeUrls(email);
 
-    const response = await sesClient.send(
-      new SendEmailCommand({
-        FromEmailAddress: formattedSender,
-        Destination: { ToAddresses: [email] },
-        Content: {
-          Simple: {
-            Subject: { Data: `[PRUEBA] ${params.subject}`, Charset: "UTF-8" },
-            Body: { Html: { Data: trackedHtml, Charset: "UTF-8" } },
-            Headers: [
-              { Name: "List-Unsubscribe", Value: `<${apiUrl}>, <${mailtoUrl}>` },
-              { Name: "List-Unsubscribe-Post", Value: "List-Unsubscribe=One-Click" },
-            ],
+    try {
+      const response = await sendWithOptionalConfigSet(
+        sesClient,
+        {
+          FromEmailAddress: formattedSender,
+          Destination: { ToAddresses: [email] },
+          Content: {
+            Simple: {
+              Subject: { Data: `[PRUEBA] ${params.subject}`, Charset: "UTF-8" },
+              Body: { Html: { Data: trackedHtml, Charset: "UTF-8" } },
+              Headers: [
+                { Name: "List-Unsubscribe", Value: `<${apiUrl}>, <${mailtoUrl}>` },
+                { Name: "List-Unsubscribe-Post", Value: "List-Unsubscribe=One-Click" },
+              ],
+            },
           },
         },
-        ...(configurationSet ? { ConfigurationSetName: configurationSet } : {}),
-      })
-    );
+        configurationSet
+      );
 
-    if (response.MessageId) {
-      messageIds.push(response.MessageId);
+      if (response.MessageId) {
+        messageIds.push(response.MessageId);
+      }
+
+      await prisma.sentEmailLog.update({
+        where: { id: log.id },
+        data: {
+          status: "SUCCESS",
+          messageId: response.MessageId || null,
+          htmlBody: trackedHtml,
+        },
+      });
+    } catch (err: any) {
+      const errMsg = String(err?.message || err).slice(0, 400);
+      await prisma.sentEmailLog.update({
+        where: { id: log.id },
+        data: { status: "FAILED", errorDetails: errMsg },
+      });
+      return { success: false, error: `Error AWS SES: ${errMsg}` };
     }
-
-    await prisma.sentEmailLog.update({
-      where: { id: log.id },
-      data: {
-        status: "SUCCESS",
-        messageId: response.MessageId || null,
-        htmlBody: trackedHtml,
-      },
-    });
   }
 
   return { success: true, messageId: messageIds.join(", ") };
@@ -351,7 +381,7 @@ export async function sendCampaignChunk(
 
   const sesClient = getSesV2Client();
   const formattedSender = formatSenderAddress(campaign.fromEmail, campaign.fromName);
-  const configurationSet = process.env.SES_CONFIGURATION_MARKETING || "luminus-marketing";
+  const configurationSet = process.env.SES_CONFIGURATION_MARKETING?.trim() || "";
   const syncedTemplate = syncPreheaderHtml(campaign.htmlContent, campaign.previewText);
 
   const chunk = pending.slice(0, batchSize);
@@ -377,8 +407,9 @@ export async function sendCampaignChunk(
     const { apiUrl, mailtoUrl } = generateUnsubscribeUrls(contact.email);
 
     try {
-      const res = await sesClient.send(
-        new SendEmailCommand({
+      const res = await sendWithOptionalConfigSet(
+        sesClient,
+        {
           FromEmailAddress: formattedSender,
           Destination: { ToAddresses: [contact.email] },
           Content: {
@@ -391,8 +422,8 @@ export async function sendCampaignChunk(
               ],
             },
           },
-          ...(configurationSet ? { ConfigurationSetName: configurationSet } : {}),
-        })
+        },
+        configurationSet
       );
 
       sentInChunk++;
@@ -411,10 +442,15 @@ export async function sendCampaignChunk(
         where: { id: log.id },
         data: { status: "FAILED", errorDetails: errMsg },
       });
-      await prisma.marketingContact.update({
-        where: { id: contact.id },
-        data: { status: "BOUNCED", bounceReason: errMsg },
-      });
+      const isRecipientBounce =
+        err?.name === "BadRequestException" ||
+        /address|recipient|blacklist|suppression/i.test(errMsg);
+      if (isRecipientBounce) {
+        await prisma.marketingContact.update({
+          where: { id: contact.id },
+          data: { status: "BOUNCED", bounceReason: errMsg },
+        });
+      }
     }
 
     if (i < chunk.length - 1 && delayMs > 0) {

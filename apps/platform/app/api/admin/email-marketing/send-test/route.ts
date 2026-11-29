@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/admin/requireAdmin";
 import { sendCampaignTestEmails } from "@/lib/marketing/sender";
+import { resolveHtmlFromPayload } from "@/lib/marketing/htmlTransport";
 import { handleApiError } from "@/lib/errors/server-error";
 
 export const runtime = "nodejs";
@@ -12,7 +13,8 @@ export async function POST(req: Request) {
 
   try {
     const body = await req.json();
-    if (!body.toEmail || !body.subject || !body.htmlContent) {
+    const htmlContent = resolveHtmlFromPayload(body);
+    if (!body.toEmail || !body.subject || !htmlContent) {
       return NextResponse.json(
         { error: "Los campos destinatario, asunto y HTML son obligatorios." },
         { status: 400 }
@@ -25,7 +27,7 @@ export async function POST(req: Request) {
       previewText: body.previewText,
       fromEmail: body.fromEmail || process.env.SES_FROM_EMAIL || "info@luminuslatam.com",
       fromName: body.fromName || "LUMINUS LATAM",
-      htmlContent: body.htmlContent,
+      htmlContent,
       campaignId: body.campaignId,
     });
 

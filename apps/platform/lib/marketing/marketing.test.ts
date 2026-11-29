@@ -17,6 +17,7 @@ vi.mock("@/lib/auth/session", () => ({
 
 import { requireAdminApi } from "@/lib/admin/requireAdmin";
 import { buildAudienceContactWhere, parseAudienceFilters } from "./service";
+import { decodeHtmlBase64, encodeHtmlBase64, resolveHtmlFromPayload } from "./htmlTransport";
 
 describe("Marketing Templates & Tracking", () => {
   it("syncPreheaderHtml injects and updates preheader text safely", () => {
@@ -199,5 +200,17 @@ describe("Prisma Enum Migration Alignment", () => {
     expect(migration).toContain('CREATE TYPE "marketing_campaign_status"');
     expect(migration).toContain('TYPE "marketing_contact_status"');
     expect(migration).toContain('TYPE "marketing_campaign_status"');
+  });
+});
+
+describe("HTML Base64 Transport", () => {
+  it("round-trips UTF-8 HTML payloads cleanly without WAF-triggering tags", () => {
+    const html = `<!DOCTYPE html><html><body><h1>Hola Sofía</h1><a href="https://luminuslatam.com">Ir</a></body></html>`;
+    const encoded = encodeHtmlBase64(html);
+    expect(encoded).not.toContain("<");
+    expect(encoded).not.toContain(">");
+    expect(decodeHtmlBase64(encoded)).toBe(html);
+    expect(resolveHtmlFromPayload({ htmlContentBase64: encoded })).toBe(html);
+    expect(resolveHtmlFromPayload({ htmlContent: "<p>Fallback</p>" })).toBe("<p>Fallback</p>");
   });
 });

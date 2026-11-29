@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/admin/requireAdmin";
+import { resolveHtmlFromPayload } from "@/lib/marketing/htmlTransport";
 import { prisma } from "@/lib/db";
 import {
   duplicateCampaignAsDraft,
@@ -51,7 +52,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: true, campaign });
     }
 
-    if (!body.subject || !body.htmlContent) {
+    const htmlContent = resolveHtmlFromPayload(body);
+    if (!body.subject || !htmlContent) {
       return NextResponse.json(
         { error: "El asunto y el contenido HTML son obligatorios." },
         { status: 400 }
@@ -65,7 +67,7 @@ export async function POST(req: Request) {
       previewText: body.previewText,
       fromName: body.fromName,
       fromEmail: body.fromEmail,
-      htmlContent: body.htmlContent,
+      htmlContent,
       audienceId: body.audienceId,
       targetTags: body.targetTags,
       status: body.status,

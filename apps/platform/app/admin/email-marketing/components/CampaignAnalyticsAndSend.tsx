@@ -10,6 +10,7 @@ import {
   Send,
 } from "lucide-react";
 import SelectInput from "@/components/ui/SelectInput";
+import { parseJsonResponse } from "@/lib/marketing/htmlTransport";
 import {
   CampaignMetricsSummary,
   CampaignSendLogDTO,
@@ -107,7 +108,7 @@ export function CampaignAnalyticsAndSend({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ campaignId: selectedId, batchSize: 50, delayMs: 80 }),
         });
-        const data = await res.json();
+        const data = await parseJsonResponse<any>(res);
         if (!res.ok || !data.success) {
           setSendStatusMsg(data.error || "Error durante el envío del lote.");
           break;
