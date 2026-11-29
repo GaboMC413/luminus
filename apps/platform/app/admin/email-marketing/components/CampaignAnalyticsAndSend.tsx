@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import SelectInput from "@/components/ui/SelectInput";
 import { parseJsonResponse } from "@/lib/marketing/htmlTransport";
+import { useAdminFeedback } from "../../components/AdminFeedbackProvider";
 import {
   CampaignMetricsSummary,
   CampaignSendLogDTO,
@@ -28,6 +29,7 @@ export function CampaignAnalyticsAndSend({
   initialCampaignId,
   onCampaignUpdated,
 }: CampaignAnalyticsAndSendProps) {
+  const { notify, confirm } = useAdminFeedback();
   const [selectedId, setSelectedId] = useState<string>(
     initialCampaignId || campaigns[0]?.id || ""
   );
@@ -45,7 +47,6 @@ export function CampaignAnalyticsAndSend({
   // Chunked batch send state
   const [preflight, setPreflight] = useState<{ totalEligible: number; pendingCount: number } | null>(null);
   const [isSending, setIsSending] = useState(false);
-  const [sendStatusMsg, setSendStatusMsg] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ sent: number; failed: number; total: number; remaining: number } | null>(null);
   const pauseRequestedRef = useRef(false);
 
@@ -88,17 +89,18 @@ export function CampaignAnalyticsAndSend({
     const cmp = campaigns.find((c) => c.id === selectedId);
     if (!cmp) return;
 
-    if (
-      !confirm(
-        `¿Iniciar envío por lotes de "${cmp.subject}" a ${preflight?.pendingCount ?? "..."} destinatarios pendientes vía AWS SES?`
-      )
-    ) {
+    const confirmed = await confirm({
+      title: "Iniciar envío masivo",
+      message: `¿Iniciar envío por lotes de "${cmp.subject}" a ${preflight?.pendingCount ?? "..."} destinatarios pendientes vía AWS SES?`,
+      confirmLabel: "Iniciar envío",
+      variant: "warning",
+    });
+    if (!confirmed) {
       return;
     }
 
     pauseRequestedRef.current = false;
     setIsSending(true);
-    setSendStatusMsg(null);
 
     try {
       let keepGoing = true;
@@ -110,7 +112,11 @@ export function CampaignAnalyticsAndSend({
         });
         const data = await parseJsonResponse<any>(res);
         if (!res.ok || !data.success) {
-          setSendStatusMsg(data.error || "Error durante el envío del lote.");
+          notify({
+            type: "error",
+            title: "Error en envío por lotes",
+            message: data.error || "Error durante el envío del lote.",
+          });
           break;
         }
         setProgress({
@@ -121,7 +127,11 @@ export function CampaignAnalyticsAndSend({
         });
         if (data.status === "COMPLETED" || data.remaining === 0) {
           keepGoing = false;
-          setSendStatusMsg(`Envío completado: ${data.sentCount} enviados, ${data.failedCount} fallidos.`);
+          notify({
+            type: "success",
+            title: "Envío completado",
+            message: `${data.sentCount} enviados, ${data.failedCount} fallidos.`,
+          });
         }
       }
 
@@ -131,7 +141,11 @@ export function CampaignAnalyticsAndSend({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ campaignId: selectedId, status: "PAUSED" }),
         });
-        setSendStatusMsg("Envío pausado. Puedes reanudarlo en cualquier momento sin duplicar correos.");
+        notify({
+          type: "info",
+          title: "Envío pausado",
+          message: "Puedes reanudarlo en cualquier momento sin duplicar correos.",
+        });
       }
 
       await loadAnalytics();
@@ -208,12 +222,6 @@ export function CampaignAnalyticsAndSend({
                 }}
               />
             </div>
-          </div>
-        )}
-
-        {sendStatusMsg && (
-          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold">
-            {sendStatusMsg}
           </div>
         )}
       </div>

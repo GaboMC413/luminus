@@ -27,10 +27,23 @@ import { ContactsManager } from "./ContactsManager";
 import { AudiencesManager } from "./AudiencesManager";
 import { CampaignStudioEditor } from "./CampaignStudioEditor";
 import { CampaignAnalyticsAndSend } from "./CampaignAnalyticsAndSend";
+import {
+  AdminFeedbackProvider,
+  useAdminFeedback,
+} from "../../components/AdminFeedbackProvider";
 
 type StudioTab = "contacts" | "audiences" | "campaigns" | "send";
 
 export function EmailMarketingStudio() {
+  return (
+    <AdminFeedbackProvider>
+      <EmailMarketingStudioShell />
+    </AdminFeedbackProvider>
+  );
+}
+
+function EmailMarketingStudioShell() {
+  const { notify, confirm } = useAdminFeedback();
   const searchParams = useSearchParams();
   const initialTab = (searchParams.get("tab") as StudioTab) || "campaigns";
   const initialCampaignId = searchParams.get("campaignId") || "";
@@ -45,7 +58,6 @@ export function EmailMarketingStudio() {
   const [selectedAnalyticsId, setSelectedAnalyticsId] = useState<string>(initialCampaignId);
   const [campaignFilter, setCampaignFilter] = useState<"ALL" | "DRAFT" | "COMPLETED">("ALL");
   const [isNewCampaignModalOpen, setIsNewCampaignModalOpen] = useState(openNewParam);
-  const [studioError, setStudioError] = useState<string | null>(null);
   const didAutoSelectInitialCampaignRef = useRef(false);
 
   const loadAudiencesAndFacets = useCallback(async () => {
@@ -53,16 +65,19 @@ export function EmailMarketingStudio() {
       cache: "no-store",
     });
     if (audRes.ok) {
-      setStudioError(null);
       const aData = await audRes.json();
       setAudiences(aData.audiences || []);
       if (aData.catalog) setCatalog(aData.catalog);
     } else {
       const errData = await audRes.json().catch(() => ({}));
       const baseMsg = errData.error || `Error al cargar audiencias (HTTP ${audRes.status}).`;
-      setStudioError(errData.errorId ? `${baseMsg} [ID: ${errData.errorId}]` : baseMsg);
+      notify({
+        type: "error",
+        title: "Error al cargar audiencias",
+        message: errData.errorId ? `${baseMsg} [ID: ${errData.errorId}]` : baseMsg,
+      });
     }
-  }, []);
+  }, [notify]);
 
   const loadCampaigns = useCallback(async () => {
     const res = await fetch("/api/admin/email-marketing/campaigns", { cache: "no-store" });
@@ -80,9 +95,13 @@ export function EmailMarketingStudio() {
     } else {
       const errData = await res.json().catch(() => ({}));
       const baseMsg = errData.error || `Error al cargar campañas (HTTP ${res.status}).`;
-      setStudioError(errData.errorId ? `${baseMsg} [ID: ${errData.errorId}]` : baseMsg);
+      notify({
+        type: "error",
+        title: "Error al cargar campañas",
+        message: errData.errorId ? `${baseMsg} [ID: ${errData.errorId}]` : baseMsg,
+      });
     }
-  }, [initialCampaignId]);
+  }, [initialCampaignId, notify]);
 
   useEffect(() => {
     loadAudiencesAndFacets();
@@ -133,9 +152,20 @@ export function EmailMarketingStudio() {
   };
 
   const handleDeleteDraft = async (id: string) => {
-    if (!confirm("¿Eliminar este borrador?")) return;
+    const confirmed = await confirm({
+      title: "Eliminar borrador",
+      message: "¿Eliminar este borrador? Esta acción no se puede deshacer.",
+      confirmLabel: "Eliminar",
+      variant: "danger",
+    });
+    if (!confirmed) return;
     const res = await fetch(`/api/admin/email-marketing/campaigns?id=${id}`, { method: "DELETE" });
-    if (res.ok) await loadCampaigns();
+    if (res.ok) {
+      await loadCampaigns();
+      notify({ type: "success", title: "Borrador eliminado" });
+    } else {
+      notify({ type: "error", title: "Error al eliminar", message: "No se pudo eliminar el borrador." });
+    }
   };
 
   const visibleCampaigns = campaigns.filter((c) => {
@@ -197,11 +227,6 @@ export function EmailMarketingStudio() {
       </header>
 
       <main className="max-w-[1440px] mx-auto p-4 sm:p-6 space-y-6">
-        {studioError && (
-          <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
-            {studioError}
-          </div>
-        )}
         {activeTab === "contacts" && (
           <ContactsManager
             onContactsChanged={() => {

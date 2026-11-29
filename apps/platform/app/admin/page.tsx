@@ -33,7 +33,7 @@ export default async function AdminPage() {
 
   if (session.role !== "ADMIN") {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#F5F7FA] px-6 text-slate-950">
+      <main className="flex min-h-screen items-center justify-center bg-slate-50 px-6 text-slate-900">
         <section className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-8 text-center">
           <h1 className="text-[24px] font-bold">Acceso restringido</h1>
           <p className="mt-3 text-[14px] leading-6 text-slate-500">Tu usuario no tiene permisos de administrador.</p>
@@ -61,6 +61,7 @@ export default async function AdminPage() {
     contactMessagesRaw,
     introSessions,
     globalBilling,
+    marketingLinksRaw,
   ] = await Promise.all([
     loadAdminSection("usuarios", loadWarnings, () => listAdminUsers(prisma), []),
     loadAdminSection("chats", loadWarnings, () => listAdminChats(prisma), []),
@@ -89,7 +90,6 @@ export default async function AdminPage() {
         id: true,
         recipient: true,
         subject: true,
-        htmlBody: true,
         status: true,
         messageId: true,
         errorDetails: true,
@@ -229,6 +229,9 @@ export default async function AdminPage() {
       () => listGlobalStripeInvoices(prisma, 50),
       { invoices: [], stripeConfigured: false }
     ),
+    loadAdminSection("links", loadWarnings, () => prisma.marketingLink.findMany({
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+    }), []),
   ]);
 
   const logs = logsRaw.map((log: any) => ({
@@ -441,6 +444,43 @@ export default async function AdminPage() {
     createdAt: msg.createdAt.toISOString(),
   }));
 
+  const currentAdminProfile = await loadAdminSection(
+    "perfil_admin",
+    loadWarnings,
+    () =>
+      prisma.user.findUnique({
+        where: { id: session.userId },
+        select: {
+          email: true,
+          profile: {
+            select: {
+              firstName: true,
+              lastName: true,
+              fullName: true,
+              avatarUrl: true,
+            },
+          },
+        },
+      }),
+    null
+  );
+
+  const adminName =
+    currentAdminProfile?.profile?.fullName?.trim() ||
+    `${currentAdminProfile?.profile?.firstName || ""} ${currentAdminProfile?.profile?.lastName || ""}`.trim() ||
+    session.email.split("@")[0];
+
+  const marketingLinks = marketingLinksRaw.map((link: any) => ({
+    id: link.id,
+    title: link.title,
+    url: link.url,
+    color: link.color || "black",
+    icon: link.icon || null,
+    sortOrder: link.sortOrder,
+    isActive: link.isActive,
+    createdAt: link.createdAt.toISOString(),
+  }));
+
   return (
     <AdminUsersClient
       initialUsers={users}
@@ -458,8 +498,14 @@ export default async function AdminPage() {
       initialContactMessages={contactMessages}
       initialIntroSessions={introSessions}
       initialGlobalInvoices={globalBilling.invoices}
+      initialLinks={marketingLinks}
       stripeConfigured={globalBilling.stripeConfigured}
       initialLoadWarnings={loadWarnings}
+      adminUser={{
+        name: adminName,
+        email: currentAdminProfile?.email || session.email,
+        avatarUrl: currentAdminProfile?.profile?.avatarUrl || "",
+      }}
     />
   );
 }

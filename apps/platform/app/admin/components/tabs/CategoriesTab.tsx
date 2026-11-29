@@ -4,6 +4,11 @@ import { useState } from "react";
 import { RotateCcw, Pencil, Trash2, Plus, Check } from "lucide-react";
 import { AdminCategory, AdminSuggestion } from "../../types";
 import { formatDate } from "../../utils";
+import { useAdminFeedback } from "../AdminFeedbackProvider";
+import { Button } from "@/components/ui/Button";
+import { Modal } from "@/components/ui/Modal";
+import { UnderlineTabs } from "@/components/ui/UnderlineTabs";
+import { AdminCard, AdminPageHeader, AdminPageShell } from "../AdminDesignSystem";
 import {
   CATEGORY_ICON_OPTIONS,
   CANONICAL_COLOR_PRESETS,
@@ -24,6 +29,7 @@ export function CategoriesTab({
   suggestions,
   fetchCategoriesData,
 }: CategoriesTabProps) {
+  const { notify, confirm } = useAdminFeedback();
   const [categorySubTab, setCategorySubTab] = useState<"lista" | "sugerencias">("lista");
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [isEditingInterests, setIsEditingInterests] = useState(false);
@@ -73,7 +79,7 @@ export function CategoriesTab({
 
       const data = await res.json();
       if (!res.ok) {
-        alert(data.message || "Error al guardar categoría.");
+        notify({ type: "error", title: "Error al guardar", message: data.message || "Error al guardar categoría." });
         return;
       }
 
@@ -81,18 +87,20 @@ export function CategoriesTab({
       invalidateCategoriesCache();
       await fetchCategoriesData();
     } catch {
-      alert("Error de conexión.");
+      notify({ type: "error", title: "Error de conexión", message: "No se pudo conectar con el servidor." });
     } finally {
       setIsSavingCategory(false);
     }
   }
 
   async function handleResetToDefaults() {
-    if (
-      !confirm(
-        "¿Sincronizar los íconos y colores de las 8 categorías principales con el estándar oficial de Eventos LUMINUS?"
-      )
-    ) {
+    const confirmed = await confirm({
+      title: "Sincronizar categorías",
+      message: "¿Sincronizar los íconos y colores de las 8 categorías principales con el estándar oficial de Eventos LUMINUS?",
+      confirmLabel: "Sincronizar",
+      variant: "warning",
+    });
+    if (!confirmed) {
       return;
     }
     try {
@@ -100,31 +108,37 @@ export function CategoriesTab({
       const res = await fetch("/api/admin/categories/reset", { method: "POST" });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.message || "Error al sincronizar categorías.");
+        notify({ type: "error", title: "Error al sincronizar", message: data.message || "Error al sincronizar categorías." });
         return;
       }
       invalidateCategoriesCache();
       await fetchCategoriesData();
     } catch {
-      alert("Error de conexión.");
+      notify({ type: "error", title: "Error de conexión", message: "No se pudo conectar con el servidor." });
     } finally {
       setIsResetting(false);
     }
   }
 
   async function handleDeleteCategory(id: string) {
-    if (!confirm("¿Seguro que deseas eliminar esta categoría y todos sus elementos vinculados?")) return;
+    const confirmed = await confirm({
+      title: "Eliminar categoría",
+      message: "¿Seguro que deseas eliminar esta categoría y todos sus elementos vinculados?",
+      confirmLabel: "Eliminar",
+      variant: "danger",
+    });
+    if (!confirmed) return;
     try {
       const res = await fetch(`/api/admin/categories?id=${id}`, { method: "DELETE" });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.message || "Error al eliminar categoría.");
+        notify({ type: "error", title: "Error al eliminar", message: data.message || "Error al eliminar categoría." });
         return;
       }
       invalidateCategoriesCache();
       await fetchCategoriesData();
     } catch {
-      alert("Error de conexión.");
+      notify({ type: "error", title: "Error de conexión", message: "No se pudo conectar con el servidor." });
     }
   }
 
@@ -140,14 +154,14 @@ export function CategoriesTab({
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.message || "Error al agregar interés.");
+        notify({ type: "error", title: "Error al agregar", message: data.message || "Error al agregar interés." });
         return;
       }
       setNewInterestText({ ...newInterestText, [categoryId]: "" });
       invalidateCategoriesCache();
       await fetchCategoriesData();
     } catch {
-      alert("Error de conexión.");
+      notify({ type: "error", title: "Error de conexión", message: "No se pudo conectar con el servidor." });
     }
   }
 
@@ -163,18 +177,24 @@ export function CategoriesTab({
       invalidateCategoriesCache();
       await fetchCategoriesData();
     } catch {
-      alert("Error de conexión.");
+      notify({ type: "error", title: "Error de conexión", message: "No se pudo conectar con el servidor." });
     }
   }
 
   async function handleDeleteInterest(id: string) {
-    if (!confirm("¿Eliminar este interés de usuario?")) return;
+    const confirmed = await confirm({
+      title: "Eliminar interés",
+      message: "¿Eliminar este interés de usuario?",
+      confirmLabel: "Eliminar",
+      variant: "danger",
+    });
+    if (!confirmed) return;
     try {
       await fetch(`/api/admin/categories/interests?id=${id}`, { method: "DELETE" });
       invalidateCategoriesCache();
       await fetchCategoriesData();
     } catch {
-      alert("Error de conexión.");
+      notify({ type: "error", title: "Error de conexión", message: "No se pudo conectar con el servidor." });
     }
   }
 
@@ -190,14 +210,14 @@ export function CategoriesTab({
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.message || "Error al agregar área.");
+        notify({ type: "error", title: "Error al agregar", message: data.message || "Error al agregar área." });
         return;
       }
       setNewAreaText({ ...newAreaText, [categoryId]: "" });
       invalidateCategoriesCache();
       await fetchCategoriesData();
     } catch {
-      alert("Error de conexión.");
+      notify({ type: "error", title: "Error de conexión", message: "No se pudo conectar con el servidor." });
     }
   }
 
@@ -213,18 +233,24 @@ export function CategoriesTab({
       invalidateCategoriesCache();
       await fetchCategoriesData();
     } catch {
-      alert("Error de conexión.");
+      notify({ type: "error", title: "Error de conexión", message: "No se pudo conectar con el servidor." });
     }
   }
 
   async function handleDeleteSpecialistArea(id: string) {
-    if (!confirm("¿Eliminar esta área de especialista?")) return;
+    const confirmed = await confirm({
+      title: "Eliminar área",
+      message: "¿Eliminar esta área de especialista?",
+      confirmLabel: "Eliminar",
+      variant: "danger",
+    });
+    if (!confirmed) return;
     try {
       await fetch(`/api/admin/categories/specialist-areas?id=${id}`, { method: "DELETE" });
       invalidateCategoriesCache();
       await fetchCategoriesData();
     } catch {
-      alert("Error de conexión.");
+      notify({ type: "error", title: "Error de conexión", message: "No se pudo conectar con el servidor." });
     }
   }
 
@@ -241,7 +267,13 @@ export function CategoriesTab({
       return;
     }
 
-    if (!confirm("¿Rechazar esta sugerencia?")) return;
+    const confirmed = await confirm({
+      title: "Rechazar sugerencia",
+      message: "¿Rechazar esta sugerencia?",
+      confirmLabel: "Rechazar",
+      variant: "danger",
+    });
+    if (!confirmed) return;
     try {
       const res = await fetch("/api/admin/categories/suggestions", {
         method: "POST",
@@ -250,12 +282,12 @@ export function CategoriesTab({
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.message || "Error al rechazar.");
+        notify({ type: "error", title: "Error al rechazar", message: data.message || "Error al rechazar." });
         return;
       }
       await fetchCategoriesData();
     } catch {
-      alert("Error de conexión.");
+      notify({ type: "error", title: "Error de conexión", message: "No se pudo conectar con el servidor." });
     }
   }
 
@@ -275,7 +307,7 @@ export function CategoriesTab({
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.message || "Error al aprobar.");
+        notify({ type: "error", title: "Error al aprobar", message: data.message || "Error al aprobar." });
         return;
       }
       setSuggestionModal({
@@ -287,92 +319,62 @@ export function CategoriesTab({
       invalidateCategoriesCache();
       await fetchCategoriesData();
     } catch {
-      alert("Error de conexión.");
+      notify({ type: "error", title: "Error de conexión", message: "No se pudo conectar con el servidor." });
     }
   }
 
   return (
-    <div className="mx-auto flex max-w-[1350px] flex-col gap-6 px-6 py-8">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-bold leading-tight font-jakarta">Categorías</h1>
-          <p className="mt-1 text-[14px] text-slate-500">
-            {categorySubTab === "lista"
-              ? `${categories.length} ${
-                  categories.length === 1 ? "categoría registrada" : "categorías registradas"
-                }`
-              : `${suggestions.length} ${
-                  suggestions.length === 1 ? "sugerencia registrada" : "sugerencias registradas"
-                }`}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex bg-slate-100 p-1 rounded-xl">
-            <button
+    <AdminPageShell mode="scroll">
+      <AdminPageHeader
+        title="Categorías"
+        actions={
+          <>
+            <Button
               type="button"
-              onClick={() => setCategorySubTab("lista")}
-              className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer border-none outline-none ${
-                categorySubTab === "lista"
-                  ? "bg-white text-slate-950 font-bold shadow-none"
-                  : "bg-transparent text-slate-500 hover:text-slate-900"
-              }`}
+              variant="secondary"
+              size="md"
+              disabled={isResetting}
+              onClick={handleResetToDefaults}
             >
-              Categorías Generales ({categories.length})
-            </button>
-            <button
+              <RotateCcw className={`w-3.5 h-3.5 mr-1.5 ${isResetting ? "animate-spin" : ""}`} />
+              <span>{isResetting ? "Sincronizando..." : "Sincronizar Estándar"}</span>
+            </Button>
+
+            <Button
               type="button"
-              onClick={() => setCategorySubTab("sugerencias")}
-              className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer border-none outline-none flex items-center gap-1.5 ${
-                categorySubTab === "sugerencias"
-                  ? "bg-white text-slate-950 font-bold shadow-none"
-                  : "bg-transparent text-slate-500 hover:text-slate-900"
-              }`}
+              variant="primary"
+              size="md"
+              onClick={() =>
+                setCategoryModal({
+                  isOpen: true,
+                  category: {
+                    name: "",
+                    icon: "sun",
+                    iconFilled: true,
+                    color: "#0450FB",
+                    bgColor: "#DBEAFE",
+                  },
+                })
+              }
             >
-              Sugerencias ("Otros")
-              {suggestions.filter((s) => s.status === "pending").length > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white leading-none">
-                  {suggestions.filter((s) => s.status === "pending").length}
-                </span>
-              )}
-            </button>
-          </div>
+              <Plus className="w-4 h-4 mr-1.5" />
+              <span>Nueva Categoría</span>
+            </Button>
+          </>
+        }
+      />
 
-          <button
-            type="button"
-            disabled={isResetting}
-            onClick={handleResetToDefaults}
-            className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer h-10 disabled:opacity-50"
-            title="Sincronizar los 8 íconos y colores con el estándar de Eventos LUMINUS"
-          >
-            <RotateCcw className={`w-3.5 h-3.5 ${isResetting ? "animate-spin" : ""}`} />
-            <span>{isResetting ? "Sincronizando..." : "Sincronizar Estándar"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              setCategoryModal({
-                isOpen: true,
-                category: {
-                  name: "",
-                  icon: "sun",
-                  iconFilled: true,
-                  color: "#0450FB",
-                  bgColor: "#DBEAFE",
-                },
-              })
-            }
-            className="px-4 py-2 rounded-xl bg-black hover:bg-zinc-800 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border-none h-10"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Nueva Categoría</span>
-          </button>
-        </div>
-      </header>
+      <UnderlineTabs
+        tabs={[
+          { id: "lista", label: `Categorías (${categories.length})` },
+          { id: "sugerencias", label: `Sugerencias (${suggestions.length})` },
+        ]}
+        activeTab={categorySubTab}
+        onChange={(next) => setCategorySubTab(next)}
+      />
 
       {categorySubTab === "lista" ? (
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <AdminCard>
           <div className="grid grid-cols-[1.5fr_2fr_2fr_210px] border-b border-slate-200/80 bg-slate-50/80 px-4 py-3 text-[11.5px] font-bold uppercase tracking-wider text-slate-500">
             <span>Categoría / Ícono & Color</span>
             <span>Intereses de Usuario</span>
@@ -495,17 +497,14 @@ export function CategoriesTab({
               ))
             )}
           </div>
-        </div>
+        </AdminCard>
       ) : (
         /* Subtab: Sugerencias "Otros" Moderation Queue */
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-          <div className="p-5 border-b border-slate-200 bg-slate-50/50 flex items-center justify-between">
-            <h3 className="font-bold text-slate-900 text-base">
-              Bandeja de Sugerencias de Usuarios y Especialistas
-            </h3>
-            <span className="text-xs text-slate-500">
-              Entradas en "Otro" / "Otros" que requieren aprobación del administrador.
-            </span>
+        <AdminCard>
+          <div className="px-5 py-3.5 border-b border-slate-200/80 bg-white flex items-center justify-between">
+            <h2 className="text-title-section text-slate-900">
+              Sugerencias
+            </h2>
           </div>
 
           {suggestions.length === 0 ? (
@@ -523,9 +522,9 @@ export function CategoriesTab({
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-slate-900 text-base">"{sugg.name}"</span>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                        className={`px-2 py-0.5 rounded-full text-meta font-bold uppercase tracking-wider ${
                           sugg.type === "SPECIALIST_AREA"
-                            ? "bg-indigo-100 text-indigo-700"
+                            ? "bg-slate-100 text-slate-700"
                             : "bg-emerald-100 text-emerald-700"
                         }`}
                       >
@@ -578,73 +577,70 @@ export function CategoriesTab({
               ))}
             </div>
           )}
-        </div>
+        </AdminCard>
       )}
 
       {/* Manage Category Modal (Items & Areas editing) */}
-      {selectedCategory && (
-        <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-40 animate-in fade-in duration-150">
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 border border-slate-200 flex flex-col gap-6 max-h-[90vh] overflow-y-auto">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-              <div className="flex items-center gap-3">
-                <div
-                  className="h-11 w-11 rounded-xl flex items-center justify-center border shrink-0"
-                  style={{
-                    backgroundColor: selectedCategory.bgColor || "#F1F5F9",
-                    color: selectedCategory.color || "#0F172A",
-                    borderColor: `${selectedCategory.color}40`,
-                  }}
-                >
-                  {renderCategoryIconByKey(selectedCategory.icon, selectedCategory.name, "w-5 h-5 shrink-0")}
+      <Modal
+        isOpen={Boolean(selectedCategory)}
+        onClose={() => {
+          setSelectedCategoryId(null);
+          setIsEditingInterests(false);
+          setIsEditingAreas(false);
+          setEditingInterestId(null);
+          setEditingAreaId(null);
+        }}
+        maxWidth="672px"
+        title={
+          selectedCategory ? (
+            <div className="flex items-center gap-3">
+              <div
+                className="h-11 w-11 rounded-xl flex items-center justify-center border shrink-0"
+                style={{
+                  backgroundColor: selectedCategory.bgColor || "#F1F5F9",
+                  color: selectedCategory.color || "#0F172A",
+                  borderColor: `${selectedCategory.color}40`,
+                }}
+              >
+                {renderCategoryIconByKey(selectedCategory.icon, selectedCategory.name, "w-5 h-5 shrink-0")}
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span>{selectedCategory.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => setCategoryModal({ isOpen: true, category: selectedCategory })}
+                    className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                    title="Editar ícono y colores de categoría"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span>Editar ícono/color</span>
+                  </button>
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-lg font-bold text-slate-900 leading-snug">{selectedCategory.name}</h3>
-                    <button
-                      type="button"
-                      onClick={() => setCategoryModal({ isOpen: true, category: selectedCategory })}
-                      className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
-                      title="Editar ícono y colores de categoría"
-                    >
-                      <Pencil className="w-3 h-3" />
-                      <span>Editar ícono/color</span>
-                    </button>
-                  </div>
-                  <div className="flex items-center gap-2 mt-0.5">
-                    <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600">
-                      {selectedCategory.slug}
-                    </span>
-                    <div className="flex items-center gap-1">
-                      <span
-                        className="h-3 w-3 rounded-full border border-black/10"
-                        style={{ backgroundColor: selectedCategory.color }}
-                        title={`Color: ${selectedCategory.color}`}
-                      />
-                      <span
-                        className="h-3 w-3 rounded-full border border-black/10"
-                        style={{ backgroundColor: selectedCategory.bgColor }}
-                        title={`Fondo: ${selectedCategory.bgColor}`}
-                      />
-                    </div>
+                <div className="flex items-center gap-2 mt-0.5">
+                  <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                    {selectedCategory.slug}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <span
+                      className="h-3 w-3 rounded-full border border-black/10"
+                      style={{ backgroundColor: selectedCategory.color }}
+                      title={`Color: ${selectedCategory.color}`}
+                    />
+                    <span
+                      className="h-3 w-3 rounded-full border border-black/10"
+                      style={{ backgroundColor: selectedCategory.bgColor }}
+                      title={`Fondo: ${selectedCategory.bgColor}`}
+                    />
                   </div>
                 </div>
               </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedCategoryId(null);
-                  setIsEditingInterests(false);
-                  setIsEditingAreas(false);
-                  setEditingInterestId(null);
-                  setEditingAreaId(null);
-                }}
-                className="text-slate-400 hover:text-slate-600 text-lg border-none bg-transparent cursor-pointer p-1"
-              >
-                ✕
-              </button>
             </div>
+          ) : null
+        }
+      >
+        {selectedCategory && (
+          <div className="flex flex-col gap-6 pt-2">
 
             {/* Section 1: User Interests */}
             <div className="flex flex-col gap-3">
@@ -852,27 +848,21 @@ export function CategoriesTab({
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
 
       {/* Category Modal (Create / Edit Icon & Colors) */}
-      {categoryModal.isOpen && (
-        <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50 animate-in fade-in duration-150">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 border border-slate-200 flex flex-col gap-5 max-h-[92vh] overflow-y-auto shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="font-bold text-slate-900 text-lg">
-                {categoryModal.category?.id ? "Editar Categoría (Ícono y Color)" : "Nueva Categoría General"}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setCategoryModal({ isOpen: false, category: null })}
-                className="text-slate-400 hover:text-slate-600 text-lg border-none bg-transparent cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveCategory} className="flex flex-col gap-5">
+      <Modal
+        isOpen={categoryModal.isOpen}
+        onClose={() => setCategoryModal({ isOpen: false, category: null })}
+        maxWidth="512px"
+        title={
+          categoryModal.category?.id
+            ? "Editar Categoría (Ícono y Color)"
+            : "Nueva Categoría General"
+        }
+      >
+        <form onSubmit={handleSaveCategory} className="flex flex-col gap-5 pt-2">
               {/* Live Preview Box */}
               <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-4 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3 min-w-0">
@@ -980,7 +970,7 @@ export function CategoriesTab({
                         }
                         className={`h-10 rounded-lg border flex items-center justify-center cursor-pointer transition-all ${
                           isSelected
-                            ? "border-2 shadow-xs scale-105"
+                            ? "border-2 scale-105"
                             : "bg-white border-slate-200/80 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                         }`}
                       >
@@ -1129,33 +1119,24 @@ export function CategoriesTab({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </Modal>
 
       {/* Suggestion Approval Modal */}
-      {suggestionModal.isOpen && suggestionModal.suggestion && (
-        <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50 animate-in fade-in duration-150">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 border border-slate-200 flex flex-col gap-5">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="font-bold text-slate-900 text-lg">Aprobar e Incorporar Sugerencia</h3>
-              <button
-                type="button"
-                onClick={() =>
-                  setSuggestionModal({
-                    isOpen: false,
-                    suggestion: null,
-                    selectedCatId: "",
-                    targetType: "USER_INTEREST",
-                  })
-                }
-                className="text-slate-400 hover:text-slate-600 text-lg border-none bg-transparent cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="flex flex-col gap-4">
+      <Modal
+        isOpen={Boolean(suggestionModal.isOpen && suggestionModal.suggestion)}
+        onClose={() =>
+          setSuggestionModal({
+            isOpen: false,
+            suggestion: null,
+            selectedCatId: "",
+            targetType: "USER_INTEREST",
+          })
+        }
+        maxWidth="448px"
+        title="Aprobar e Incorporar Sugerencia"
+      >
+        {suggestionModal.suggestion && (
+          <div className="flex flex-col gap-4 pt-2">
               <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100 text-sm">
                 <span className="text-xs font-bold text-slate-400 uppercase tracking-wide block mb-1">
                   Texto Sugerido:
@@ -1221,10 +1202,9 @@ export function CategoriesTab({
                   Aprobar e Incorporar
                 </button>
               </div>
-            </div>
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </Modal>
+    </AdminPageShell>
   );
 }

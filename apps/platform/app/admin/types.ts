@@ -383,6 +383,17 @@ export type AdminIntroSession = {
   feedbacks?: AdminIntroSessionFeedback[];
 };
 
+export type AdminMarketingLink = {
+  id: string;
+  title: string;
+  url: string;
+  color: string;
+  icon: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  createdAt: string;
+};
+
 export type AdminTab =
   | "usuarios"
   | "suscripciones"
@@ -397,5 +408,7 @@ export type AdminTab =
   | "emails"
   | "categorias"
   | "eventos"
-  | "contacto";
+  | "contacto"
+  | "notificaciones"
+  | "links";
 

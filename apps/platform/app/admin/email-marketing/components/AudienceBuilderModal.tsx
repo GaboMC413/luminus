@@ -21,6 +21,7 @@ import {
   MarketingContactDTO,
 } from "@/lib/marketing/types";
 import { AudiencePreviewModal } from "./AudiencePreviewModal";
+import { useAdminFeedback } from "../../components/AdminFeedbackProvider";
 
 interface AudienceBuilderModalProps {
   isOpen: boolean;
@@ -94,6 +95,7 @@ export function AudienceBuilderModal({
   onClose,
   onSaved,
 }: AudienceBuilderModalProps) {
+  const { notify } = useAdminFeedback();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [filters, setFilters] = useState<AudienceFilters>(DEFAULT_FILTERS);
@@ -176,7 +178,7 @@ export function AudienceBuilderModal({
 
   const handleSave = async () => {
     if (!name.trim()) {
-      alert("Ingresa un nombre para la audiencia.");
+      notify({ type: "warning", title: "Nombre requerido", message: "Ingresa un nombre para la audiencia." });
       return;
     }
     setSaving(true);
@@ -193,7 +195,7 @@ export function AudienceBuilderModal({
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || "No se pudo guardar la audiencia.");
+        notify({ type: "error", title: "Error al guardar", message: data.error || "No se pudo guardar la audiencia." });
         return;
       }
       onSaved(data.audience);

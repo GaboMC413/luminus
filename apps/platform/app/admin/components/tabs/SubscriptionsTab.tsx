@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, CreditCard, ScrollText } from "lucide-react";
 import {
   AdminGlobalInvoice,
   AdminTab,
@@ -10,8 +11,12 @@ import {
 import { InputField } from "@/components/ui/InputField";
 import { SelectInput } from "@/components/ui/SelectInput";
 import { Button } from "@/components/ui/Button";
+import { UnderlineTabs } from "@/components/ui/UnderlineTabs";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { fieldValue, formatDate } from "../../utils";
-import { AdminBadge, AdminCard, AdminDetailRow } from "../AdminDesignSystem";
+import { AdminBadge, AdminCard, AdminDetailRow, AdminPageHeader, AdminPageShell } from "../AdminDesignSystem";
+import { useAdminFeedback } from "../AdminFeedbackProvider";
 
 interface SubscriptionsTabProps {
   users: AdminUser[];
@@ -90,10 +95,21 @@ export function SubscriptionsTab({
   const [isRefreshingInvoices, setIsRefreshingInvoices] = useState(false);
 
   // Selected user billing state
+  const { notify } = useAdminFeedback();
   const [billingMap, setBillingMap] = useState<Record<string, AdminUserBilling>>({});
   const [loadingBillingId, setLoadingBillingId] = useState<string | null>(null);
   const [billingActionLoading, setBillingActionLoading] = useState(false);
-  const [actionMessage, setActionMessage] = useState("");
+
+  useEffect(() => {
+    if (!stripeConfigured) {
+      notify({
+        type: "warning",
+        title: "Modo local sin STRIPE_SECRET_KEY",
+        message: "Se muestran los datos guardados en base de datos. Conecta Stripe para operar en vivo.",
+        autoCloseMs: 7000,
+      });
+    }
+  }, [stripeConfigured, notify]);
 
   const subscribedUsers = useMemo(
     () =>
@@ -186,7 +202,6 @@ export function SubscriptionsTab({
     action: "sync" | "cancel_at_period_end" | "reactivate"
   ) {
     setBillingActionLoading(true);
-    setActionMessage("");
     try {
       const res = await fetch(`/api/admin/users/${userId}/billing`, {
         method: "POST",
@@ -195,7 +210,11 @@ export function SubscriptionsTab({
       });
       const data = await res.json();
       if (!res.ok) {
-        setActionMessage(data.message || "Error al ejecutar la acción en Stripe.");
+        notify({
+          type: "error",
+          title: "Error en Stripe",
+          message: data.message || "Error al ejecutar la acción en Stripe.",
+        });
         return;
       }
       if (data.billing) {
@@ -223,15 +242,22 @@ export function SubscriptionsTab({
           )
         );
       }
-      setActionMessage(
-        action === "sync"
-          ? "Estado sincronizado con Stripe."
-          : action === "cancel_at_period_end"
-            ? "Renovación cancelada al finalizar el ciclo."
-            : "Renovación reactivada correctamente."
-      );
+      notify({
+        type: "success",
+        title: "Suscripción actualizada",
+        message:
+          action === "sync"
+            ? "Estado sincronizado con Stripe."
+            : action === "cancel_at_period_end"
+              ? "Renovación cancelada al finalizar el ciclo."
+              : "Renovación reactivada correctamente.",
+      });
     } catch {
-      setActionMessage("Error de conexión al consultar Stripe.");
+      notify({
+        type: "error",
+        title: "Error de conexión",
+        message: "Error de conexión al consultar Stripe.",
+      });
     } finally {
       setBillingActionLoading(false);
     }
@@ -280,68 +306,33 @@ export function SubscriptionsTab({
   }
 
   return (
-    <div className="w-full p-6 md:p-8 h-[calc(100vh-64px)] overflow-hidden flex flex-col box-border gap-4">
-      {/* Header + Sub-tab Switch + KPIs */}
-      <div className="flex flex-wrap items-center justify-between gap-4 shrink-0">
-        <div>
-          <h1 className="text-[28px] font-bold leading-tight font-jakarta text-slate-900">
-            Suscripciones y Pagos
-          </h1>
-          <p className="mt-0.5 text-[14px] text-slate-500 font-sans">
-            Control de membresías Mecenas, estado de Stripe e historial de cobros.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3 flex-wrap">
-          <div className="flex items-center gap-2 text-xs font-semibold bg-white border border-slate-200/80 rounded-xl px-3 py-2">
-            <span className="text-slate-500">Mecenas:</span>
-            <span className="font-bold text-slate-900">{mecenasUsers.length}</span>
-            <span className="text-slate-300">|</span>
-            <span className="text-slate-500">Mensual:</span>
-            <span className="font-bold text-slate-900">{monthlyCount}</span>
-            <span className="text-slate-300">|</span>
-            <span className="text-slate-500">Anual:</span>
-            <span className="font-bold text-slate-900">{annualCount}</span>
-            <span className="text-slate-300">|</span>
-            <span className="text-slate-500">MRR Est.:</span>
-            <span className="font-bold text-emerald-700">USD {estimatedMrr.toFixed(2)}</span>
+    <AdminPageShell mode="split">
+      <AdminPageHeader
+        title="Suscripciones y Pagos"
+        actions={
+          <div className="flex items-center gap-3 text-meta text-slate-600">
+            <span>Mecenas <strong className="text-slate-900">{mecenasUsers.length}</strong></span>
+            <span>Mensual <strong className="text-slate-900">{monthlyCount}</strong></span>
+            <span>Anual <strong className="text-slate-900">{annualCount}</strong></span>
+            <span>MRR Est. <strong className="text-emerald-700">USD {estimatedMrr.toFixed(2)}</strong></span>
           </div>
+        }
+      />
 
-          <div className="flex bg-slate-100 p-1 rounded-xl">
-            <button
-              type="button"
-              onClick={() => setSubTab("suscriptores")}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border-none outline-none ${
-                subTab === "suscriptores"
-                  ? "bg-white text-slate-950 font-bold"
-                  : "bg-transparent text-slate-500 hover:text-slate-900"
-              }`}
-            >
-              Suscriptores ({subscribedUsers.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setSubTab("pagos")}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border-none outline-none ${
-                subTab === "pagos"
-                  ? "bg-white text-slate-950 font-bold"
-                  : "bg-transparent text-slate-500 hover:text-slate-900"
-              }`}
-            >
-              Historial Global de Pagos ({globalInvoices.length})
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {!stripeConfigured && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 shrink-0">
-          <strong>Modo local sin STRIPE_SECRET_KEY:</strong> Se muestran los datos guardados en base de datos. Conecta Stripe en las variables de entorno para consultar facturas reales y operar renovaciones en vivo.
-        </div>
-      )}
+      <UnderlineTabs
+        tabs={[
+          { id: "suscriptores", label: `Suscriptores (${subscribedUsers.length})` },
+          { id: "pagos", label: `Historial Global de Pagos (${globalInvoices.length})` },
+        ]}
+        activeTab={subTab}
+        onChange={(next) => {
+          setSubTab(next);
+          setShowMobileDetail(false);
+        }}
+      />
 
       {subTab === "suscriptores" ? (
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.6fr] gap-6 items-start flex-1 min-h-0">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(340px,1fr)_1.55fr] gap-5 items-stretch flex-1 min-h-0">
           {/* Left: Subscribers list */}
           <AdminCard
             className={`${showMobileDetail ? "hidden lg:flex" : "flex"} flex-col min-w-0 h-full overflow-hidden`}
@@ -379,12 +370,10 @@ export function SubscriptionsTab({
 
             <div className="divide-y divide-slate-100 flex-1 overflow-y-auto min-h-0">
               {filteredSubscribers.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-16 text-slate-400">
-                  <span className="material-symbols-rounded text-[44px] mb-2 text-slate-300">
-                    credit_card_off
-                  </span>
-                  <p className="text-sm font-medium">No hay suscriptores en este filtro.</p>
-                </div>
+                <EmptyState
+                  icon={<CreditCard className="w-5 h-5" />}
+                  title="Sin suscriptores"
+                />
               ) : (
                 filteredSubscribers.map((user) => {
                   const active = user.id === selectedUser?.id;
@@ -402,16 +391,13 @@ export function SubscriptionsTab({
                       type="button"
                       onClick={() => {
                         setSelectedId(user.id);
-                        setActionMessage("");
                         setShowMobileDetail(true);
                       }}
-                      className={`grid w-full grid-cols-[48%_28%_24%] items-center px-4 py-3.5 text-left text-[14px] transition outline-none cursor-pointer border-y-0 border-r-0 ${
-                        active
-                          ? "bg-slate-100/90 font-semibold border-l-4 border-slate-900"
-                          : "bg-white border-l-4 border-transparent hover:bg-slate-50"
+                      className={`grid w-full grid-cols-[48%_28%_24%] items-center px-4 py-3 text-left transition-colors outline-none cursor-pointer border-none ${
+                        active ? "bg-slate-100" : "bg-white hover:bg-slate-50"
                       }`}
                     >
-                      <span className="flex min-w-0 items-center gap-3 pr-2">
+                      <span className="flex min-w-0 items-center gap-2.5 pr-2">
                         {user.profile.avatarUrl ? (
                           <img
                             src={user.profile.avatarUrl}
@@ -419,33 +405,27 @@ export function SubscriptionsTab({
                             className="h-9 w-9 rounded-xl object-cover shrink-0"
                           />
                         ) : (
-                          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-[13px] font-bold text-slate-600 uppercase shrink-0">
+                          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-label font-bold text-slate-600 uppercase shrink-0">
                             {(user.profile.firstName || user.email).slice(0, 1).toUpperCase()}
                           </span>
                         )}
                         <span className="min-w-0">
-                          <span className="block truncate font-semibold text-slate-900">
+                          <span className="block truncate text-label font-semibold text-slate-900">
                             {displayName}
                           </span>
-                          <span className="block truncate text-[12px] text-slate-500">
+                          <span className="block truncate text-meta text-slate-500">
                             {user.email}
                           </span>
                         </span>
                       </span>
 
                       <span className="pr-2">
-                        {isMecenas ? (
-                          <span className="inline-flex px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                            {isAnnual ? "Anual (USD 45)" : "Mensual (USD 5)"}
-                          </span>
-                        ) : (
-                          <span className="inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-600">
-                            Gratis
-                          </span>
-                        )}
+                        <AdminBadge variant={isMecenas ? "warning" : "neutral"}>
+                          {isMecenas ? (isAnnual ? "Anual" : "Mensual") : "Gratis"}
+                        </AdminBadge>
                       </span>
 
-                      <span className="text-slate-500 font-sans text-xs">
+                      <span className="text-meta text-slate-500">
                         {formatDate(user.memberSince || user.createdAt)}
                       </span>
                     </button>
@@ -466,7 +446,7 @@ export function SubscriptionsTab({
                   onClick={() => setShowMobileDetail(false)}
                   className="flex items-center gap-2 text-xs font-bold text-white hover:text-slate-200 cursor-pointer bg-transparent border-none"
                 >
-                  <span className="material-symbols-rounded text-[18px]">arrow_back</span>
+                  <ArrowLeft className="w-[18px] h-[18px]" />
                   <span>Volver a suscriptores</span>
                 </button>
               </div>
@@ -507,19 +487,14 @@ export function SubscriptionsTab({
 
                   <Button
                     type="button"
-                    variant="secondary"
+                    variant="soft"
+                    size="sm"
                     onClick={() => openUserProfile(selectedUser.id)}
-                    className="!h-9 px-3.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border-none shadow-none shrink-0"
+                    className="shrink-0"
                   >
-                    Ver perfil de usuario
+                    Ver perfil
                   </Button>
                 </div>
-
-                {actionMessage && (
-                  <p className="mt-3 text-xs font-semibold px-3 py-2 rounded-xl bg-slate-100 text-slate-800">
-                    {actionMessage}
-                  </p>
-                )}
               </div>
 
               <div className="p-6 flex flex-col gap-6 flex-1 overflow-y-auto min-h-0 text-sm">
@@ -636,7 +611,7 @@ export function SubscriptionsTab({
                               href={`https://dashboard.stripe.com/customers/${selectedUser.stripeCustomerId}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-indigo-600 hover:underline font-mono text-xs"
+                              className="text-slate-900 underline font-mono text-meta"
                             >
                               {selectedUser.stripeCustomerId}
                             </a>
@@ -766,9 +741,7 @@ export function SubscriptionsTab({
           <div className="divide-y divide-slate-100 flex-1 overflow-y-auto min-h-0">
             {filteredGlobalInvoices.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 text-slate-400">
-                <span className="material-symbols-rounded text-[44px] mb-2 text-slate-300">
-                  receipt_long
-                </span>
+                <ScrollText className="w-11 h-11 mb-2 text-slate-300" />
                 <p className="text-sm font-medium">
                   {stripeConfigured
                     ? "No hay facturas para mostrar."
@@ -828,6 +801,6 @@ export function SubscriptionsTab({
           </div>
         </AdminCard>
       )}
-    </div>
+    </AdminPageShell>
   );
 }

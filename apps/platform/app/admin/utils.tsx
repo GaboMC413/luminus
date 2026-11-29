@@ -1,4 +1,5 @@
 import React from "react";
+import { AdminBadge } from "./components/AdminDesignSystem";
 
 export function fieldValue(value: string | null | undefined) {
   return value && value.trim() ? value.trim() : "-";
@@ -65,37 +66,37 @@ export function getPresetStartDate(preset: string) {
 export function getActionBadge(action: string) {
   switch (action) {
     case "USER_CREATED":
-      return <span className="rounded-full bg-emerald-50 text-emerald-700 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider">Registro</span>;
+      return <AdminBadge variant="success">Registro</AdminBadge>;
     case "LOGIN":
-      return <span className="rounded-full bg-blue-50 text-blue-700 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider">Login</span>;
+      return <AdminBadge variant="neutral">Login</AdminBadge>;
     case "REQUEST_CONNECTION":
-      return <span className="rounded-full bg-purple-50 text-purple-700 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider">Solicitó Conexión</span>;
+      return <AdminBadge variant="neutral">Solicitó Conexión</AdminBadge>;
     case "ACCEPT_CONNECTION":
-      return <span className="rounded-full bg-indigo-50 text-indigo-700 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider">Aceptó Conexión</span>;
+      return <AdminBadge variant="success">Aceptó Conexión</AdminBadge>;
     case "FIRST_CONTACT":
-      return <span className="rounded-full bg-orange-50 text-orange-700 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider">Primer Contacto</span>;
+      return <AdminBadge variant="neutral">Primer Contacto</AdminBadge>;
     case "DELETE_CHAT":
-      return <span className="rounded-full bg-rose-50 text-rose-700 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider">Eliminó Chat</span>;
+      return <AdminBadge variant="danger">Eliminó Chat</AdminBadge>;
     case "MUTE_USER":
-      return <span className="rounded-full bg-amber-50 text-amber-700 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider">Silenció</span>;
+      return <AdminBadge variant="warning">Silenció</AdminBadge>;
     case "UNMUTE_USER":
-      return <span className="rounded-full bg-slate-50 text-slate-700 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider">Reactivó Chat</span>;
+      return <AdminBadge variant="neutral">Reactivó Chat</AdminBadge>;
     case "BLOCK_USER":
-      return <span className="rounded-full bg-red-50 text-red-700 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider">Bloqueó</span>;
+      return <AdminBadge variant="danger">Bloqueó</AdminBadge>;
     case "UNBLOCK_USER":
-      return <span className="rounded-full bg-teal-50 text-teal-700 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider">Desbloqueó</span>;
+      return <AdminBadge variant="neutral">Desbloqueó</AdminBadge>;
     case "NETWORK_REJECT":
-      return <span className="rounded-full bg-orange-50 text-orange-700 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider">Rechazó Red</span>;
+      return <AdminBadge variant="warning">Rechazó Red</AdminBadge>;
     case "CANCEL_CONNECTION_REQUEST":
-      return <span className="rounded-full bg-slate-50 text-slate-500 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider">Canceló Solicitud</span>;
+      return <AdminBadge variant="neutral">Canceló Solicitud</AdminBadge>;
     case "NETWORK_DELETION":
-      return <span className="rounded-full bg-red-50 text-red-500 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider">Eliminó Red</span>;
+      return <AdminBadge variant="danger">Eliminó Red</AdminBadge>;
     case "UPDATE_PROFILE":
-      return <span className="rounded-full bg-violet-50 text-violet-700 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider">Actualizó Perfil</span>;
+      return <AdminBadge variant="neutral">Actualizó Perfil</AdminBadge>;
     case "MEMBERSHIP_ACTIVATED":
-      return <span className="rounded-full bg-amber-50 text-amber-800 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider">Mecenas Activado</span>;
+      return <AdminBadge variant="success">Mecenas Activado</AdminBadge>;
     default:
-      return <span className="rounded-full bg-slate-50 text-slate-700 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider">{action}</span>;
+      return <AdminBadge variant="neutral">{action}</AdminBadge>;
   }
 }
 

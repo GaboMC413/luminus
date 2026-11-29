@@ -1,11 +1,29 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import {
+  ArrowLeft,
+  ChevronDown,
+  ClipboardList,
+  Download,
+  FileText,
+  Globe,
+  HeartHandshake,
+  Link2,
+  MapPin,
+  Pencil,
+  Phone,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import { AdminIntroSession, AdminSpecialist, AdminPostulation, AdminUser, AdminTab } from "../../types";
 import { InputField } from "@/components/ui/InputField";
 import { Button } from "@/components/ui/Button";
+import { UnderlineTabs } from "@/components/ui/UnderlineTabs";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { fieldValue, formatShortTime } from "../../utils";
-import { AdminBadge, AdminCard, AdminDetailRow } from "../AdminDesignSystem";
+import { AdminBadge, AdminCard, AdminDetailRow, AdminPageHeader, AdminPageShell } from "../AdminDesignSystem";
+import { useAdminFeedback } from "../AdminFeedbackProvider";
 import { resolveSocialHref } from "@/utils/socialLinks";
 
 const DAY_NAMES = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
@@ -43,6 +61,7 @@ export function SpecialistsTab({
   setActiveTab,
   onOpenSession,
 }: SpecialistsTabProps) {
+  const { notify, confirm } = useAdminFeedback();
   const [specialistSearch, setSpecialistSearch] = useState("");
   const [postulationSearch, setPostulationSearch] = useState("");
   const [selectedPostulationId, setSelectedPostulationId] = useState<string>(postulations[0]?.id ?? "");
@@ -95,7 +114,13 @@ export function SpecialistsTab({
     postulations.find((p) => p.id === selectedPostulationId) ?? filteredPostulations[0] ?? null;
 
   async function handleRemoveSpecialist(userId: string) {
-    if (!confirm("¿Estás seguro de que deseas remover a este usuario como especialista?")) return;
+    const confirmed = await confirm({
+      title: "Remover especialista",
+      message: "¿Estás seguro de que deseas remover a este usuario como especialista?",
+      confirmLabel: "Remover",
+      variant: "danger",
+    });
+    if (!confirmed) return;
     setIsProcessingAction(true);
     try {
       const response = await fetch("/api/admin/especialistas/postulations", {
@@ -105,13 +130,13 @@ export function SpecialistsTab({
       });
       const data = await response.json();
       if (!response.ok) {
-        alert(data.message || "Error al remover especialista.");
+        notify({ type: "error", title: "Error al remover", message: data.message || "Error al remover especialista." });
         return;
       }
 
       setSpecialists((prev) => prev.filter((s) => s.userId !== userId));
     } catch {
-      alert("Error de conexión al remover especialista.");
+      notify({ type: "error", title: "Error de conexión", message: "Error de conexión al remover especialista." });
     } finally {
       setIsProcessingAction(false);
     }
@@ -140,7 +165,7 @@ export function SpecialistsTab({
       });
       const data = await response.json();
       if (!response.ok) {
-        alert(data.message || "Error al actualizar especialista.");
+        notify({ type: "error", title: "Error al actualizar", message: data.message || "Error al actualizar especialista." });
         return;
       }
 
@@ -149,7 +174,7 @@ export function SpecialistsTab({
       );
       setIsEditingSpecialist(false);
     } catch {
-      alert("Error de conexión al actualizar especialista.");
+      notify({ type: "error", title: "Error de conexión", message: "Error de conexión al actualizar especialista." });
     } finally {
       setIsProcessingAction(false);
     }
@@ -165,7 +190,7 @@ export function SpecialistsTab({
       });
       const data = await response.json();
       if (!response.ok) {
-        alert(data.message || "Error al procesar la aplicación.");
+        notify({ type: "error", title: "Error al procesar", message: data.message || "Error al procesar la aplicación." });
         return;
       }
 
@@ -241,79 +266,43 @@ export function SpecialistsTab({
         ]);
       }
     } catch {
-      alert("Error de conexión al procesar aplicación.");
+      notify({ type: "error", title: "Error de conexión", message: "Error de conexión al procesar aplicación." });
     } finally {
       setIsProcessingAction(false);
     }
   }
 
   return (
-    <div className="w-full p-6 md:p-8 h-[calc(100vh-64px)] overflow-hidden flex flex-col box-border">
-      {/* 2-Column Master-Detail Grid: 38% Lista / 62% Panel de Detalle Amplio */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.6fr] gap-6 items-start flex-1 min-h-0 h-full">
-        {/* Left Side: Heading + Unified List Card */}
-        <div className={`${showMobileDetail ? "hidden lg:flex" : "flex"} flex-col gap-4 min-w-0 h-full overflow-hidden`}>
-          {/* Page Heading Area inside Left Column */}
-          <div className="shrink-0">
-            <h1 className="text-[28px] font-bold leading-tight font-jakarta text-slate-900">
-              Especialistas
-            </h1>
-            <p className="mt-0.5 text-[14px] text-slate-500 font-sans">
-              Administra los especialistas registrados y las aplicaciones pendientes.
-            </p>
-          </div>
+    <AdminPageShell mode="split">
+      <AdminPageHeader title="Especialistas" />
 
+      <UnderlineTabs
+        tabs={[
+          { id: "lista", label: `Especialistas (${specialists.length})` },
+          { id: "postulaciones", label: `Postulaciones (${postulations.length})` },
+        ]}
+        activeTab={specialistSubTab}
+        onChange={(next) => {
+          setSpecialistSubTab(next);
+          setIsEditingSpecialist(false);
+          setShowMobileDetail(false);
+        }}
+      />
+
+      {/* 2-Column Master-Detail Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(340px,1fr)_1.55fr] gap-5 items-stretch flex-1 min-h-0">
+        {/* Left Side: Unified List Card */}
+        <div className={`${showMobileDetail ? "hidden lg:flex" : "flex"} flex-col min-w-0 h-full overflow-hidden`}>
           {/* Unified List Card (Especialistas or Aplicaciones) */}
           {specialistSubTab === "lista" ? (
             <AdminCard className="flex flex-col flex-1 min-h-0 overflow-hidden">
-              {/* Toolbar inside card */}
-              <div className="p-4 border-b border-slate-200/80 bg-white flex items-center gap-3 shrink-0">
-                {/* Single 2-State Action Button */}
-                <button
-                  type="button"
-                  onClick={() => setSpecialistSubTab("postulaciones")}
-                  className="h-10 px-3.5 rounded-xl bg-white border border-zinc-200/80 hover:bg-slate-50 text-slate-800 text-xs font-bold flex items-center gap-2 shrink-0 cursor-pointer transition-all duration-300"
-                  title="Ver aplicaciones pendientes"
-                >
-                  <span>Aplicaciones</span>
-                  {postulations.length > 0 && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">
-                      {postulations.length}
-                    </span>
-                  )}
-                </button>
-
-                {/* Search Field */}
-                <div className="flex-1 min-w-0">
-                  <InputField
-                    value={specialistSearch}
-                    onChange={(event) => setSpecialistSearch(event.target.value)}
-                    placeholder="Buscar especialistas"
-                    className="!w-full !h-10 text-xs"
-                  />
-                </div>
-
-                {/* Filter Button */}
-                <button
-                  type="button"
-                  title="Filtros"
-                  className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-white border border-zinc-200/80 hover:bg-slate-50 text-slate-600 hover:text-slate-900 cursor-pointer transition-all duration-300"
-                >
-                  <span className="material-symbols-rounded text-[19px] block">
-                    instant_mix
-                  </span>
-                </button>
-
-                {/* Download Button */}
-                <button
-                  type="button"
-                  title="Descargar"
-                  className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-white border border-zinc-200/80 hover:bg-slate-50 text-slate-600 hover:text-slate-900 cursor-pointer transition-all duration-300"
-                >
-                  <span className="material-symbols-rounded text-[19px] block">
-                    download
-                  </span>
-                </button>
+              <div className="p-3.5 border-b border-slate-200/80 bg-white shrink-0">
+                <InputField
+                  value={specialistSearch}
+                  onChange={(event) => setSpecialistSearch(event.target.value)}
+                  placeholder="Buscar especialistas"
+                  className="!h-10"
+                />
               </div>
 
               {/* Table Header */}
@@ -327,12 +316,7 @@ export function SpecialistsTab({
               <div className="divide-y divide-slate-100 flex-1 overflow-y-auto min-h-0">
                 {filteredSpecialists.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-16 text-slate-400">
-                    <span
-                      className="material-symbols-outlined text-[44px] mb-2 text-slate-300 block select-none"
-                      style={{ fontVariationSettings: "'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20" }}
-                    >
-                      heart_smile
-                    </span>
+                    <HeartHandshake className="w-11 h-11 mb-2 text-slate-300" />
                     <p className="text-sm font-medium">No se encontraron especialistas.</p>
                   </div>
                 ) : (
@@ -348,9 +332,9 @@ export function SpecialistsTab({
                           setIsEditingSpecialist(false);
                           setShowMobileDetail(true);
                         }}
-                        className={`grid w-full grid-cols-[45%_30%_25%] items-center px-4 py-3.5 text-left text-[14px] transition outline-none cursor-pointer border-y-0 border-r-0 ${active
-                          ? "bg-slate-100/90 font-semibold border-l-4 border-slate-900"
-                          : "bg-white border-l-4 border-transparent hover:bg-slate-50"
+                        className={`grid w-full grid-cols-[45%_30%_25%] items-center px-4 py-3.5 text-left text-[14px] transition outline-none cursor-pointer border-none ${active
+                          ? "bg-slate-100 font-semibold"
+                          : "bg-white hover:bg-slate-50"
                           }`}
                       >
                         {/* Specialist User Info */}
@@ -369,19 +353,6 @@ export function SpecialistsTab({
                                   .toUpperCase()}
                               </span>
                             )}
-                            <span
-                              className="absolute -bottom-1 -right-1 text-black leading-none drop-shadow-sm select-none"
-                              title="Especialista"
-                            >
-                              <span
-                                className="material-symbols-outlined text-[13px] leading-none block"
-                                style={{
-                                  fontVariationSettings: "'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20",
-                                }}
-                              >
-                                heart_smile
-                              </span>
-                            </span>
                           </span>
                           <span className="min-w-0 pr-1">
                             <span className={`block truncate ${active ? "font-bold text-slate-950" : "font-semibold text-slate-900"}`}>
@@ -413,49 +384,13 @@ export function SpecialistsTab({
             </AdminCard>
           ) : (
             <AdminCard className="flex flex-col flex-1 min-h-0 overflow-hidden">
-              {/* Toolbar inside card for Aplicaciones */}
-              <div className="p-4 border-b border-slate-200/80 bg-white flex items-center gap-3 shrink-0">
-                {/* Single 2-State Action Button */}
-                <button
-                  type="button"
-                  onClick={() => setSpecialistSubTab("lista")}
-                  className="h-10 px-3.5 rounded-xl bg-white border border-zinc-200/80 hover:bg-slate-50 text-slate-800 text-xs font-bold flex items-center gap-2 shrink-0 cursor-pointer transition-all duration-300"
-                  title="Ver lista de especialistas"
-                >
-                  <span>Lista de Especialistas</span>
-                </button>
-
-                {/* Search Field */}
-                <div className="flex-1 min-w-0">
-                  <InputField
-                    value={postulationSearch}
-                    onChange={(event) => setPostulationSearch(event.target.value)}
-                    placeholder="Buscar aplicaciones"
-                    className="!w-full !h-10 text-xs"
-                  />
-                </div>
-
-                {/* Filter Button */}
-                <button
-                  type="button"
-                  title="Filtros"
-                  className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-white border border-zinc-200/80 hover:bg-slate-50 text-slate-600 hover:text-slate-900 cursor-pointer transition-all duration-300"
-                >
-                  <span className="material-symbols-rounded text-[19px] block">
-                    instant_mix
-                  </span>
-                </button>
-
-                {/* Download Button */}
-                <button
-                  type="button"
-                  title="Descargar"
-                  className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-white border border-zinc-200/80 hover:bg-slate-50 text-slate-600 hover:text-slate-900 cursor-pointer transition-all duration-300"
-                >
-                  <span className="material-symbols-rounded text-[19px] block">
-                    download
-                  </span>
-                </button>
+              <div className="p-3.5 border-b border-slate-200/80 bg-white shrink-0">
+                <InputField
+                  value={postulationSearch}
+                  onChange={(event) => setPostulationSearch(event.target.value)}
+                  placeholder="Buscar aplicaciones"
+                  className="!h-10"
+                />
               </div>
 
               {/* Table Header */}
@@ -469,9 +404,7 @@ export function SpecialistsTab({
               <div className="divide-y divide-slate-100 flex-1 overflow-y-auto min-h-0">
                 {filteredPostulations.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-16 text-slate-400">
-                    <span className="material-symbols-rounded text-[44px] mb-2 text-slate-300">
-                      assignment
-                    </span>
+                    <ClipboardList className="w-11 h-11 mb-2 text-slate-300" />
                     <p className="text-sm font-medium">No hay aplicaciones pendientes de revisión.</p>
                   </div>
                 ) : (
@@ -487,9 +420,9 @@ export function SpecialistsTab({
                           setExpandedCourseIdx(null);
                           setShowMobileDetail(true);
                         }}
-                        className={`grid w-full grid-cols-[45%_30%_25%] items-center px-4 py-3.5 text-left text-[14px] transition outline-none cursor-pointer border-y-0 border-r-0 ${active
-                          ? "bg-slate-100/90 font-semibold border-l-4 border-slate-900"
-                          : "bg-white border-l-4 border-transparent hover:bg-slate-50"
+                        className={`grid w-full grid-cols-[45%_30%_25%] items-center px-4 py-3.5 text-left text-[14px] transition outline-none cursor-pointer border-none ${active
+                          ? "bg-slate-100 font-semibold"
+                          : "bg-white hover:bg-slate-50"
                           }`}
                       >
                         {/* Aspirante Info */}
@@ -551,7 +484,7 @@ export function SpecialistsTab({
                   onClick={() => setShowMobileDetail(false)}
                   className="flex items-center gap-2 text-xs font-bold text-white hover:text-slate-200 cursor-pointer bg-transparent border-none"
                 >
-                  <span className="material-symbols-rounded text-[18px]">arrow_back</span>
+                  <ArrowLeft className="w-[18px] h-[18px]" />
                   <span>Volver a la lista de especialistas</span>
                 </button>
               </div>
@@ -575,17 +508,6 @@ export function SpecialistsTab({
                             .toUpperCase()}
                         </div>
                       )}
-                      <span
-                        className="absolute -bottom-1 -right-1 text-black leading-none drop-shadow-sm select-none"
-                        title="Especialista"
-                      >
-                        <span
-                          className="material-symbols-outlined text-[18px] leading-none block"
-                          style={{ fontVariationSettings: "'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20" }}
-                        >
-                          heart_smile
-                        </span>
-                      </span>
                     </div>
                     <div className="min-w-0 flex-1 pt-0.5">
                       <h2 className="truncate text-lg font-bold text-slate-900 leading-tight font-jakarta">
@@ -612,16 +534,19 @@ export function SpecialistsTab({
                       }`}
                     title={isEditingSpecialist ? "Cancelar edición" : "Editar especialista"}
                   >
-                    <span className="material-symbols-rounded text-[18px] block">
-                      {isEditingSpecialist ? "close" : "edit"}
-                    </span>
+                    {isEditingSpecialist ? (
+                      <X className="w-[18px] h-[18px]" />
+                    ) : (
+                      <Pencil className="w-[18px] h-[18px]" />
+                    )}
                   </button>
                 </div>
 
                 {/* Button: Ver perfil de usuario */}
                 <Button
                   type="button"
-                  variant="secondary"
+                  variant="soft"
+                  size="sm"
                   onClick={() => {
                     const linkedUser = users.find((u) => u.id === selectedSpecialist.userId);
                     if (linkedUser) {
@@ -629,10 +554,10 @@ export function SpecialistsTab({
                       setUserSubTab(linkedUser.status === "deleted" ? "cerradas" : linkedUser.status === "disabled" ? "deshabilitados" : "activos");
                       setActiveTab("usuarios");
                     } else {
-                      alert("Usuario no encontrado en la lista actual.");
+                      notify({ type: "warning", title: "Usuario no encontrado", message: "Usuario no encontrado en la lista actual." });
                     }
                   }}
-                  className="w-full mt-4 flex items-center justify-center !h-9 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border-none shadow-none transition-colors"
+                  className="mt-3"
                 >
                   Ver perfil de usuario
                 </Button>
@@ -661,7 +586,7 @@ export function SpecialistsTab({
                       </h3>
                       <div className="flex flex-wrap gap-1.5">
                         {selectedSpecialist.selectedAreas.map((area: string, idx: number) => (
-                          <span key={idx} className="px-2.5 py-1 bg-emerald-50 text-emerald-700 text-xs font-semibold rounded-lg border border-emerald-100">
+                          <span key={idx} className="px-2.5 py-1 bg-slate-100 text-slate-700 text-meta font-semibold rounded-lg border border-slate-200/80">
                             {area}
                           </span>
                         ))}
@@ -679,9 +604,9 @@ export function SpecialistsTab({
                         href={`/api/admin/especialistas/resumes?userId=${encodeURIComponent(selectedSpecialist.userId)}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 border border-red-100 text-red-700 font-semibold text-xs transition-colors"
+                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 font-semibold text-label transition-colors"
                       >
-                        <span className="material-symbols-rounded text-[18px]">picture_as_pdf</span>
+                        <FileText className="w-[18px] h-[18px]" />
                         Ver Currículum Vitae (PDF)
                       </a>
                     </div>
@@ -816,7 +741,7 @@ export function SpecialistsTab({
                           rel="noopener noreferrer"
                           className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 hover:text-black transition-colors font-medium text-[13px]"
                         >
-                          <span className="material-symbols-rounded text-[18px]">language</span>
+                          <Globe className="w-[18px] h-[18px]" />
                           Sitio Web
                         </a>
                       )}
@@ -1040,7 +965,7 @@ export function SpecialistsTab({
                 onClick={() => setShowMobileDetail(false)}
                 className="flex items-center gap-2 text-xs font-bold text-white hover:text-slate-200 cursor-pointer bg-transparent border-none"
               >
-                <span className="material-symbols-rounded text-[18px]">arrow_back</span>
+                <ArrowLeft className="w-[18px] h-[18px]" />
                 <span>Volver a la lista de aplicaciones</span>
               </button>
             </div>
@@ -1081,7 +1006,7 @@ export function SpecialistsTab({
                           setUserSubTab(linkedUser.status === "deleted" ? "cerradas" : linkedUser.status === "disabled" ? "deshabilitados" : "activos");
                           setActiveTab("usuarios");
                         } else {
-                          alert("Usuario no encontrado en la lista actual.");
+                          notify({ type: "warning", title: "Usuario no encontrado", message: "Usuario no encontrado en la lista actual." });
                         }
                       }}
                       className="mt-2 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors border border-transparent cursor-pointer"
@@ -1105,7 +1030,7 @@ export function SpecialistsTab({
                     type="button"
                     onClick={() => handlePostulationAction(selectedPostulation.id, "accept")}
                     disabled={isProcessingAction}
-                    className="px-3.5 py-2 rounded-xl bg-black hover:bg-zinc-900 text-white text-xs font-bold transition active:scale-95 border-none cursor-pointer disabled:opacity-50 h-9 flex items-center justify-center"
+                    className="px-3.5 py-2 rounded-xl bg-black hover:-slate- text-white text-xs font-bold transition active:scale-95 border-none cursor-pointer disabled:opacity-50 h-9 flex items-center justify-center"
                   >
                     Aceptar
                   </button>
@@ -1152,7 +1077,7 @@ export function SpecialistsTab({
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 text-xs font-bold text-slate-800 hover:text-black underline cursor-pointer"
                         >
-                          <span className="material-symbols-rounded text-[16px]">picture_as_pdf</span>
+                          <FileText className="w-4 h-4" />
                           Ver CV
                         </a>
                       ) : (
@@ -1219,7 +1144,7 @@ export function SpecialistsTab({
                           rel="noopener noreferrer"
                           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 hover:text-black transition-colors font-medium text-xs font-jakarta"
                         >
-                          <span className="material-symbols-rounded text-[16px]">language</span>
+                          <Globe className="w-4 h-4" />
                           Sitio Web
                         </a>
                       )}
@@ -1339,7 +1264,7 @@ export function SpecialistsTab({
 
                       <div className="text-xs text-slate-600 space-y-1.5">
                         <p className="flex items-center gap-1.5">
-                          <span className="material-symbols-rounded text-slate-400 text-[16px]">location_on</span>
+                          <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
                           {selectedPostulation.clinicData.clinicAddress ? (
                             <span>{selectedPostulation.clinicData.clinicAddress} ({selectedPostulation.clinicData.clinicCity || ""}, {selectedPostulation.clinicData.clinicCountry || ""})</span>
                           ) : (
@@ -1348,7 +1273,7 @@ export function SpecialistsTab({
                         </p>
 
                         <p className="flex items-center gap-1.5">
-                          <span className="material-symbols-rounded text-slate-400 text-[16px]">phone</span>
+                          <Phone className="w-4 h-4 text-slate-400 shrink-0" />
                           {selectedPostulation.clinicData.clinicPhone ? (
                             <span>{selectedPostulation.clinicData.clinicPhone}</span>
                           ) : (
@@ -1357,7 +1282,7 @@ export function SpecialistsTab({
                         </p>
 
                         <p className="flex items-center gap-1.5">
-                          <span className="material-symbols-rounded text-slate-400 text-[16px]">link</span>
+                          <Link2 className="w-4 h-4 text-slate-400 shrink-0" />
                           {selectedPostulation.clinicData.clinicWebsite ? (
                             <a
                               href={resolveSocialHref("website", selectedPostulation.clinicData.clinicWebsite)}
@@ -1412,9 +1337,10 @@ export function SpecialistsTab({
                               <p className="font-bold text-sm text-slate-800">{course.name || `Curso ${idx + 1}`}</p>
                               <p className="text-xs text-slate-400 mt-0.5">{course.institution || <span className="text-slate-400 italic">No provisto</span>}</p>
                             </div>
-                            <span className="material-symbols-rounded text-slate-400 transition-transform duration-200" style={{ transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)' }}>
-                              expand_more
-                            </span>
+                            <ChevronDown
+                              className="w-5 h-5 text-slate-400 transition-transform duration-200"
+                              style={{ transform: isExpanded ? "rotate(180deg)" : "rotate(0deg)" }}
+                            />
                           </button>
                           {isExpanded && (
                             <div className="px-4 pb-4 pt-1 border-t border-slate-100 flex flex-col gap-3 text-xs text-slate-600 bg-slate-50/30">
@@ -1448,7 +1374,7 @@ export function SpecialistsTab({
                                     href={resolveSocialHref("website", course.url)}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="inline-flex items-center justify-center h-8 px-4 rounded-lg bg-black hover:bg-zinc-900 text-white text-xs font-bold transition cursor-pointer"
+                                    className="inline-flex items-center justify-center h-8 px-4 rounded-lg bg-black hover:-slate- text-white text-xs font-bold transition cursor-pointer"
                                   >
                                     Ver curso
                                   </a>
@@ -1474,6 +1400,6 @@ export function SpecialistsTab({
           </AdminCard>
         )}
       </div>
-    </div>
+    </AdminPageShell>
   );
 }

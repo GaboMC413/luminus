@@ -1,25 +1,31 @@
 "use client";
 
 import { useMemo, useState, useEffect, useRef } from "react";
+import {
+  ArrowLeft,
+  Calendar,
+  CalendarOff,
+  Eye,
+  FileUp,
+  Pencil,
+  Plus,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
 import { AdminEvent, AdminEventInscription } from "../../types";
 import { InputField } from "@/components/ui/InputField";
 import { SelectInput } from "@/components/ui/SelectInput";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { AdminBadge, AdminCard, AdminDetailRow } from "../AdminDesignSystem";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { AdminBadge, AdminCard, AdminDetailRow, AdminPageHeader, AdminPageShell } from "../AdminDesignSystem";
+import { useAdminFeedback } from "../AdminFeedbackProvider";
 import { decodeCsvBuffer, parseLeadsCsv, ParseLeadsCsvResult } from "@/lib/csv/parseLeadsCsv";
 
 interface EventsTabProps {
   events: AdminEvent[];
   inscriptions: AdminEventInscription[];
-}
-
-function TrashIcon({ className = "w-3.5 h-3.5" }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-    </svg>
-  );
 }
 
 const EVENT_CATEGORIES = [
@@ -117,6 +123,7 @@ function renderSimpleMarkdown(text?: string) {
 }
 
 export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProps) {
+  const { notify, confirm } = useAdminFeedback();
   const [eventsList, setEventsList] = useState<AdminEvent[]>(initialEvents);
   const [eventSearch, setEventSearch] = useState("");
   const [eventFilter, setEventFilter] = useState<"proximos" | "pasados" | "todos">("proximos");
@@ -174,7 +181,6 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
 
   const [isNotifyingLive, setIsNotifyingLive] = useState<boolean>(false);
   const [showNotifyLiveConfirmModal, setShowNotifyLiveConfirmModal] = useState<boolean>(false);
-  const [notifySuccessMessage, setNotifySuccessMessage] = useState<string | null>(null);
 
   // CSV Import Modal State
   const [showImportModal, setShowImportModal] = useState<boolean>(false);
@@ -262,7 +268,6 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
   const handleNotifyLive = async () => {
     if (!selectedEvent) return;
     setIsNotifyingLive(true);
-    setNotifySuccessMessage(null);
     try {
       const res = await fetch(`/api/admin/events/${selectedEvent.id}/notify-live`, {
         method: "POST",
@@ -277,15 +282,25 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
           )
         );
         setShowNotifyLiveConfirmModal(false);
-        setNotifySuccessMessage(
-          `Notificación enviada con éxito a ${data.totalNotified || 0} inscriptos.`
-        );
+        notify({
+          type: "success",
+          title: "Notificaciones enviadas",
+          message: `Notificación enviada con éxito a ${data.totalNotified || 0} inscriptos.`,
+        });
       } else {
-        alert(data.error || "Error al enviar las notificaciones.");
+        notify({
+          type: "error",
+          title: "Error al notificar",
+          message: data.error || "Error al enviar las notificaciones.",
+        });
       }
     } catch (err) {
       console.error("Error notifying live event:", err);
-      alert("Error de red al notificar evento.");
+      notify({
+        type: "error",
+        title: "Error de red",
+        message: "Error de red al notificar evento.",
+      });
     } finally {
       setIsNotifyingLive(false);
     }
@@ -306,11 +321,19 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
         setInscriptionsList((prev) => prev.filter((ins) => ins.id !== inscriptionId));
         setConfirmingInscriptionId(null);
       } else {
-        alert(data.error || "No se pudo eliminar la inscripción.");
+        notify({
+          type: "error",
+          title: "Error al eliminar",
+          message: data.error || "No se pudo eliminar la inscripción.",
+        });
       }
     } catch (err) {
       console.error("Error deleting inscription:", err);
-      alert("Error de conexión al eliminar la inscripción.");
+      notify({
+        type: "error",
+        title: "Error de conexión",
+        message: "Error de conexión al eliminar la inscripción.",
+      });
     } finally {
       setDeletingInscriptionId(null);
     }
@@ -374,7 +397,11 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
     if (!file) return;
 
     if (file.size > 5 * 1024 * 1024) {
-      alert("La imagen debe pesar menos de 5 MB.");
+      notify({
+        type: "warning",
+        title: "Archivo muy grande",
+        message: "La imagen debe pesar menos de 5 MB.",
+      });
       return;
     }
 
@@ -409,7 +436,11 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
       setEditingEventData((prev: Partial<AdminEvent>) => ({ ...prev, coverUrl: publicUrl }));
     } catch (err: any) {
       console.error("Cover upload error:", err);
-      alert(err.message || "Error al subir la imagen de portada a S3.");
+      notify({
+        type: "error",
+        title: "Error al subir portada",
+        message: err.message || "Error al subir la imagen de portada a S3.",
+      });
     } finally {
       setIsUploadingCover(false);
     }
@@ -436,7 +467,13 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
 
   // Delete Event
   const handleDeleteEvent = async (id: string) => {
-    if (!confirm("¿Estás seguro de que deseas eliminar este evento?")) return;
+    const confirmed = await confirm({
+      title: "Eliminar evento",
+      message: "¿Estás seguro de que deseas eliminar este evento?",
+      confirmLabel: "Eliminar",
+      variant: "danger",
+    });
+    if (!confirmed) return;
 
     try {
       const res = await fetch(`/api/admin/events?id=${id}`, { method: "DELETE" });
@@ -516,138 +553,112 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
   };
 
   return (
-    <div className="w-full p-6 md:p-8 h-[calc(100vh-64px)] overflow-hidden flex flex-col box-border">
-      {/* 2-Column Master-Detail Grid: 38% Lista / 62% Panel de Detalle Amplio */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.6fr] gap-6 items-start flex-1 min-h-0 h-full">
-        
+    <AdminPageShell mode="split">
+      <AdminPageHeader
+        title="Eventos"
+        actions={
+          <Button variant="primary" size="md" type="button" onClick={handleStartCreate}>
+            <Plus className="w-4 h-4 mr-1.5" />
+            Nuevo evento
+          </Button>
+        }
+      />
+
+      {/* 2-Column Master-Detail Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(340px,1fr)_1.55fr] gap-5 items-stretch flex-1 min-h-0">
         {/* LEFT COLUMN: Master Events List */}
-        <div className={`${showMobileDetail ? "hidden lg:flex" : "flex"} flex-col gap-4 min-w-0 h-full overflow-hidden`}>
-          {/* Page Heading Area */}
-          <div className="shrink-0">
-            <h1 className="text-[28px] font-bold leading-tight font-jakarta text-slate-900">
-              Eventos
-            </h1>
+        <AdminCard className={`${showMobileDetail ? "hidden lg:flex" : "flex"} flex-col min-w-0 h-full overflow-hidden`}>
+          <div className="p-3.5 border-b border-slate-200/80 bg-white flex items-center gap-2.5 shrink-0">
+            <div className="min-w-36 shrink-0">
+              <SelectInput
+                value={eventFilter}
+                options={[
+                  { label: `Próximos · ${upcomingCount}`, value: "proximos" },
+                  { label: `Pasados · ${pastCount}`, value: "pasados" },
+                  { label: `Todos · ${eventsList.length}`, value: "todos" },
+                ]}
+                onSelect={(val) => setEventFilter(val as "proximos" | "pasados" | "todos")}
+                className="!h-10 text-xs font-semibold"
+              />
+            </div>
+
+            <div className="flex-1 min-w-0">
+              <InputField
+                value={eventSearch}
+                onChange={(e) => setEventSearch(e.target.value)}
+                placeholder="Buscar por título o speaker"
+                className="!h-10"
+              />
+            </div>
           </div>
 
-          {/* Unified Master List Card */}
-          <AdminCard className="flex flex-col flex-1 min-h-0 overflow-hidden">
-            {/* Card Toolbar: Status Dropdown + Search Input + "+ Nuevo" Button */}
-            <div className="p-4 border-b border-slate-200/80 bg-white flex items-center gap-3 shrink-0">
-              {/* Filter Dropdown */}
-              <div className="min-w-36 shrink-0">
-                <SelectInput
-                  value={eventFilter}
-                  options={[
-                    { label: `Próximos · ${upcomingCount}`, value: "proximos" },
-                    { label: `Pasados · ${pastCount}`, value: "pasados" },
-                    { label: `Todos · ${eventsList.length}`, value: "todos" },
-                  ]}
-                  onSelect={(val) => setEventFilter(val as "proximos" | "pasados" | "todos")}
-                  className="h-10! text-xs font-bold"
-                />
-              </div>
+          <div className="grid grid-cols-[55%_25%_20%] border-b border-slate-200/80 bg-slate-50/80 px-4 py-2.5 text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500 shrink-0">
+            <span>Evento</span>
+            <span>Fecha</span>
+            <span className="text-right">Inscriptos</span>
+          </div>
 
-              {/* Search Field */}
-              <div className="flex-1 min-w-0">
-                <InputField
-                  value={eventSearch}
-                  onChange={(e) => setEventSearch(e.target.value)}
-                  placeholder="Buscar por título o speaker"
-                  className="w-full! h-10! text-xs"
-                />
-              </div>
+          <div className="divide-y divide-slate-100 flex-1 overflow-y-auto min-h-0">
+            {filteredEvents.length === 0 ? (
+              <EmptyState
+                icon={<CalendarOff className="w-5 h-5" />}
+                title="Sin eventos"
+              />
+            ) : (
+              filteredEvents.map((ev) => {
+                const active = selectedEvent?.id === ev.id && !isEditingEvent;
 
-              {/* "+ Nuevo" Button directly right of the search bar */}
-              <button
-                type="button"
-                onClick={handleStartCreate}
-                className="h-10 px-4 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl text-xs transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer shadow-2xs whitespace-nowrap"
-              >
-                <span className="material-symbols-rounded text-[18px]">add</span>
-                <span>Nuevo</span>
-              </button>
-            </div>
-
-            {/* Table Header matching UsersTab */}
-            <div className="grid grid-cols-[55%_25%_20%] border-b border-slate-200/80 bg-slate-50/80 px-4 py-3 text-[11.5px] font-bold uppercase tracking-wider text-slate-500 shrink-0">
-              <span>Evento</span>
-              <span>Fecha</span>
-              <span className="text-right">Inscriptos</span>
-            </div>
-
-            {/* Master Table Rows matching UsersTab height & text hierarchy */}
-            <div className="divide-y divide-slate-100 flex-1 overflow-y-auto min-h-0 custom-scrollbar">
-              {filteredEvents.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-16 text-slate-400">
-                  <span className="material-symbols-rounded text-[44px] mb-2 text-slate-300">
-                    event_busy
-                  </span>
-                  <p className="text-sm font-medium">
-                    No se encontraron eventos.
-                  </p>
-                </div>
-              ) : (
-                filteredEvents.map((ev) => {
-                  const active = selectedEvent?.id === ev.id && !isEditingEvent;
-
-                  return (
-                    <button
-                      key={ev.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedEventId(ev.id);
-                        setIsEditingEvent(false);
-                        setShowMobileDetail(true);
-                      }}
-                      className={`grid w-full grid-cols-[55%_25%_20%] items-center px-4 py-3.5 text-left text-[14px] transition outline-none cursor-pointer border-y-0 border-r-0 ${
-                        active
-                          ? "bg-slate-100/90 font-semibold border-l-4 border-slate-900"
-                          : "bg-white border-l-4 border-transparent hover:bg-slate-50"
-                      }`}
-                    >
-                      {/* Evento (16:9 Cover Thumbnail + Title ONLY) */}
-                      <span className="flex min-w-0 items-center gap-3 pr-2">
-                        <span className="relative shrink-0">
-                          {ev.coverUrl ? (
-                            <img
-                              src={ev.coverUrl}
-                              alt={ev.title}
-                              className="w-16 h-9 rounded-xl object-cover border border-slate-200 bg-slate-100 shadow-2xs"
-                            />
-                          ) : (
-                            <span className="flex w-16 h-9 items-center justify-center rounded-xl bg-slate-100 border border-slate-200 text-slate-400">
-                              <span className="material-symbols-rounded text-[18px]">event</span>
-                            </span>
-                          )}
+                return (
+                  <button
+                    key={ev.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedEventId(ev.id);
+                      setIsEditingEvent(false);
+                      setShowMobileDetail(true);
+                    }}
+                    className={`grid w-full grid-cols-[55%_25%_20%] items-center px-4 py-3 text-left transition-colors outline-none cursor-pointer border-none ${
+                      active ? "bg-slate-100" : "bg-white hover:bg-slate-50"
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5 pr-2">
+                      {ev.coverUrl ? (
+                        <img
+                          src={ev.coverUrl}
+                          alt={ev.title}
+                          className="w-14 h-8 rounded-lg object-cover border border-slate-200 bg-slate-100 shrink-0"
+                        />
+                      ) : (
+                        <span className="flex w-14 h-8 items-center justify-center rounded-lg bg-slate-100 border border-slate-200 text-slate-400 shrink-0">
+                          <Calendar className="w-4 h-4" />
                         </span>
-                        <span className="text-[14px] font-bold text-slate-900 leading-snug truncate">
-                          {ev.title}
-                        </span>
+                      )}
+                      <span className="text-label font-semibold text-slate-900 leading-snug truncate">
+                        {ev.title}
                       </span>
+                    </span>
 
-                      <span className="text-[13px] text-slate-600 font-sans truncate">
-                        {ev.date ? (
-                          parseCalendarDate(ev.date)?.toLocaleDateString("es-ES", {
-                            day: "2-digit",
-                            month: "2-digit",
-                            year: "numeric",
-                          }) || "—"
-                        ) : (
-                          "—"
-                        )}
-                      </span>
+                    <span className="text-meta text-slate-600 truncate">
+                      {ev.date ? (
+                        parseCalendarDate(ev.date)?.toLocaleDateString("es-ES", {
+                          day: "2-digit",
+                          month: "2-digit",
+                          year: "numeric",
+                        }) || "—"
+                      ) : (
+                        "—"
+                      )}
+                    </span>
 
-                      {/* Inscriptos Count */}
-                      <span className="text-[13px] text-right font-bold text-slate-900 font-sans pr-2">
-                        {ev.inscriptionsCount}
-                      </span>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          </AdminCard>
-        </div>
+                    <span className="text-label text-right font-semibold text-slate-900 pr-2">
+                      {ev.inscriptionsCount}
+                    </span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </AdminCard>
 
         {/* RIGHT COLUMN: Exact Replica of UsersTab Detail Panel Card */}
         {selectedEvent ? (
@@ -660,7 +671,7 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
                 onClick={() => setShowMobileDetail(false)}
                 className="flex items-center gap-2 text-xs font-bold text-white hover:text-slate-200 cursor-pointer bg-transparent border-none"
               >
-                <span className="material-symbols-rounded text-[18px]">arrow_back</span>
+                <ArrowLeft className="w-[18px] h-[18px]" />
                 <span>Volver a la lista de eventos</span>
               </button>
             </div>
@@ -671,8 +682,8 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
                 /* NEW EVENT CREATION HEADER */
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-start gap-4 min-w-0 flex-1">
-                    <div className="w-24 h-15 rounded-xl bg-slate-900 border border-slate-900 flex items-center justify-center text-white shrink-0 shadow-2xs">
-                      <span className="material-symbols-rounded text-[24px]">add</span>
+                    <div className="w-24 h-15 rounded-xl bg-slate-900 border border-slate-900 flex items-center justify-center text-white shrink-0 shadow-none">
+                      <Plus className="w-6 h-6" />
                     </div>
                     <div className="min-w-0 flex-1 pt-0.5">
                       <h2 className="text-lg font-bold text-slate-900 leading-tight font-jakarta">
@@ -693,7 +704,7 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
                       className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border-none cursor-pointer transition-colors bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
                       title="Cancelar creación"
                     >
-                      <span className="material-symbols-rounded text-[18px] block">close</span>
+                      <X className="w-[18px] h-[18px]" />
                     </button>
                   </div>
                 </div>
@@ -707,11 +718,11 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
                         <img
                           src={(isEditingEvent ? (editingEventData.coverUrl || selectedEvent.coverUrl) : selectedEvent.coverUrl) || ""}
                           alt={selectedEvent.title}
-                          className="w-24 h-15 rounded-xl object-cover border border-slate-200 bg-slate-100 shadow-2xs"
+                          className="w-24 h-15 rounded-xl object-cover border border-slate-200 bg-slate-100 shadow-none"
                         />
                       ) : (
                         <div className="w-24 h-15 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400">
-                          <span className="material-symbols-rounded text-[22px]">event</span>
+                          <Calendar className="w-[22px] h-[22px]" />
                         </div>
                       )}
                     </div>
@@ -762,9 +773,11 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
                       }`}
                       title={isEditingEvent ? "Cancelar edición" : "Editar evento"}
                     >
-                      <span className="material-symbols-rounded text-[18px] block">
-                        {isEditingEvent ? "close" : "edit"}
-                      </span>
+                      {isEditingEvent ? (
+                        <X className="w-[18px] h-[18px]" />
+                      ) : (
+                        <Pencil className="w-[18px] h-[18px]" />
+                      )}
                     </button>
 
                     {!isEditingEvent && (
@@ -774,9 +787,7 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
                         className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border-none cursor-pointer transition-colors bg-rose-50 text-rose-600 hover:bg-rose-100 hover:text-rose-700"
                         title="Eliminar evento"
                       >
-                        <span className="material-symbols-rounded text-[18px] block">
-                          delete
-                        </span>
+                        <Trash2 className="w-[18px] h-[18px]" />
                       </button>
                     )}
                   </div>
@@ -791,7 +802,7 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
                     onClick={() => setDetailSubTab("info")}
                     className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                       detailSubTab === "info"
-                        ? "bg-slate-900 text-white shadow-2xs"
+                        ? "bg-slate-900 text-white shadow-none"
                         : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
                     }`}
                   >
@@ -802,7 +813,7 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
                     onClick={() => setDetailSubTab("inscriptos")}
                     className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                       detailSubTab === "inscriptos"
-                        ? "bg-slate-900 text-white shadow-2xs"
+                        ? "bg-slate-900 text-white shadow-none"
                         : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
                     }`}
                   >
@@ -877,7 +888,7 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
                     </div>
 
                     {/* Live Notification Card */}
-                    <div className="bg-slate-900 text-white rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+                    <div className="bg-slate-900 text-white rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-none">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                           <h4 className="text-xs font-bold uppercase tracking-wider text-slate-200">
@@ -904,13 +915,6 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
                         Notificar Evento Online
                       </button>
                     </div>
-
-                    {notifySuccessMessage && (
-                      <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold p-3.5 rounded-xl flex items-center gap-2">
-                        <span className="material-symbols-rounded text-[18px]">check_circle</span>
-                        <span>{notifySuccessMessage}</span>
-                      </div>
-                    )}
                   </>
                 )}
 
@@ -930,7 +934,7 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
                         }}
                         className="h-8 text-xs px-3 gap-1.5"
                       >
-                        <span className="material-symbols-rounded text-[15px]">upload_file</span>
+                        <FileUp className="w-[15px] h-[15px]" />
                         <span>Importar CSV</span>
                       </Button>
                     </div>
@@ -1023,7 +1027,7 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
                                       className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer border border-slate-200/80 inline-flex items-center gap-1"
                                       title="Ver ficha completa de la persona"
                                     >
-                                      <span className="material-symbols-rounded text-[14px]">visibility</span>
+                                      <Eye className="w-3.5 h-3.5" />
                                       <span>Ver</span>
                                     </button>
                                   </td>
@@ -1036,7 +1040,7 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
                                       className="opacity-0 group-hover:opacity-100 transition-all duration-150 w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer inline-flex items-center justify-center shrink-0 border-none bg-transparent"
                                       title="Eliminar inscripción"
                                     >
-                                      <TrashIcon className="w-3.5 h-3.5 shrink-0" />
+                                      <Trash2 className="w-3.5 h-3.5 shrink-0" />
                                     </button>
 
                                     {confirmingInscriptionId === ins.id && (
@@ -1187,7 +1191,7 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
                           onClick={() => setEditingEventData((prev) => ({ ...prev, location: tag }))}
                           className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer border ${
                             isSelected
-                              ? "bg-slate-900 text-white border-slate-900 shadow-2xs"
+                              ? "bg-slate-900 text-white border-slate-900 shadow-none"
                               : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                           }`}
                         >
@@ -1229,7 +1233,7 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
                       <img
                         src={editingEventData.coverUrl}
                         alt="Preview portada"
-                        className="w-20 h-12 rounded-xl object-cover border border-slate-200 shrink-0 bg-slate-100 shadow-2xs"
+                        className="w-20 h-12 rounded-xl object-cover border border-slate-200 shrink-0 bg-slate-100 shadow-none"
                       />
                     ) : (
                       <div className="w-20 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 shrink-0 text-[10px]">
@@ -1250,9 +1254,9 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
                         type="button"
                         onClick={() => coverFileInputRef.current?.click()}
                         disabled={isUploadingCover}
-                        className="px-4 h-9 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl text-xs transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer shadow-2xs whitespace-nowrap"
+                        className="px-4 h-9 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-xl text-xs transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer shadow-none whitespace-nowrap"
                       >
-                        <span className="material-symbols-rounded text-[16px]">upload</span>
+                        <Upload className="w-4 h-4" />
                         <span>{isUploadingCover ? "Subiendo..." : "Subir archivo"}</span>
                       </button>
 
@@ -1280,7 +1284,7 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
                         type="button"
                         onClick={() => applyMarkdown("**", "**", "texto en negrita")}
                         title="Formato Negrita"
-                        className="px-2.5 py-1 text-xs font-bold bg-white border border-slate-200/80 shadow-2xs hover:bg-slate-50 text-slate-800 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
+                        className="px-2.5 py-1 text-xs font-bold bg-white border border-slate-200/80 shadow-none hover:bg-slate-50 text-slate-800 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
                       >
                         <span>B</span>
                         <span className="text-[10px] font-normal text-slate-500">Negrita</span>
@@ -1289,7 +1293,7 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
                         type="button"
                         onClick={() => applyMarkdown("*", "*", "texto en cursiva")}
                         title="Formato Cursiva"
-                        className="px-2.5 py-1 text-xs italic bg-white border border-slate-200/80 shadow-2xs hover:bg-slate-50 text-slate-800 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
+                        className="px-2.5 py-1 text-xs italic bg-white border border-slate-200/80 shadow-none hover:bg-slate-50 text-slate-800 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
                       >
                         <span>I</span>
                         <span className="text-[10px] not-italic font-normal text-slate-500">Cursiva</span>
@@ -1298,7 +1302,7 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
                         type="button"
                         onClick={() => applyMarkdown("[", "](https://ejemplo.com)", "texto del enlace")}
                         title="Insertar Enlace"
-                        className="px-2.5 py-1 text-xs bg-white border border-slate-200/80 shadow-2xs hover:bg-slate-50 text-slate-800 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
+                        className="px-2.5 py-1 text-xs bg-white border border-slate-200/80 shadow-none hover:bg-slate-50 text-slate-800 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
                       >
                         <span className="text-[11px]">🔗</span>
                         <span className="text-[10px] font-normal text-slate-500">Enlace</span>
@@ -1576,6 +1580,6 @@ export function EventsTab({ events: initialEvents, inscriptions }: EventsTabProp
           </div>
         </Modal>
       )}
-    </div>
+    </AdminPageShell>
   );
 }

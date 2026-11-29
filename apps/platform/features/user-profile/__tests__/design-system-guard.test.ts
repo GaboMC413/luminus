@@ -86,3 +86,57 @@ describe("LUMINUS Profile Design System Guard", () => {
     expect(violations).toEqual([]);
   });
 });
+
+function walkAdminFiles(dir: string): string[] {
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  const files: string[] = [];
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === "email-marketing") continue;
+      files.push(...walkAdminFiles(full));
+    } else if (/\.(ts|tsx)$/.test(entry.name)) {
+      files.push(full);
+    }
+  }
+  return files;
+}
+
+describe("LUMINUS Admin Design System Guard", () => {
+  const adminFiles = walkAdminFiles(path.join(ROOT, "app/admin"));
+
+  it("contains zero deprecated material-symbols icons in /admin", () => {
+    const violations: string[] = [];
+    for (const file of adminFiles) {
+      const content = fs.readFileSync(file, "utf8");
+      if (/material-symbols-/.test(content)) {
+        violations.push(path.relative(ROOT, file));
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it("contains zero side-tab border-l-4 slop or heavy card shadows in /admin", () => {
+    const violations: string[] = [];
+    for (const file of adminFiles) {
+      const content = fs.readFileSync(file, "utf8");
+      const matches = content.match(/\b(border-l-4|shadow-xs|shadow-sm|shadow-md|shadow-lg|shadow-2xs)\b/g);
+      if (matches) {
+        violations.push(`${path.relative(ROOT, file)}: ${Array.from(new Set(matches)).join(", ")}`);
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it("contains zero banned color tokens (zinc-, indigo-, violet-, purple-, #F5F7FA) in /admin", () => {
+    const violations: string[] = [];
+    for (const file of adminFiles) {
+      const content = fs.readFileSync(file, "utf8");
+      const matches = content.match(/\b(zinc|indigo|violet|purple)-\d+|#F5F7FA/g);
+      if (matches) {
+        violations.push(`${path.relative(ROOT, file)}: ${Array.from(new Set(matches)).join(", ")}`);
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+});

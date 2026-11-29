@@ -16,10 +16,12 @@ import {
   AdminEventInscription,
   AdminGlobalInvoice,
   AdminIntroSession,
+  AdminMarketingLink,
   AdminTab,
 } from "./types";
 import { AdminHeader } from "./components/AdminHeader";
-import { AdminSidebar } from "./components/AdminSidebar";
+import { ADMIN_TAB_LABELS, AdminSidebar } from "./components/AdminSidebar";
+import { AdminFeedbackProvider, useAdminFeedback } from "./components/AdminFeedbackProvider";
 import { UsersTab } from "./components/tabs/UsersTab";
 import { SubscriptionsTab } from "./components/tabs/SubscriptionsTab";
 import { SessionsTab } from "./components/tabs/SessionsTab";
@@ -34,27 +36,11 @@ import { CategoriesTab } from "./components/tabs/CategoriesTab";
 import { EventsTab } from "./components/tabs/EventsTab";
 import { ContactTab } from "./components/tabs/ContactTab";
 import { PostsTab } from "./components/tabs/PostsTab";
+import { LinksTab } from "./components/tabs/LinksTab";
+import { NotificationsSettingsTab } from "./components/tabs/NotificationsSettingsTab";
 import { PostItem } from "@/components/community/mockPostsData";
 
-export function AdminUsersClient({
-  initialUsers,
-  initialChats = [],
-  initialSupportChats = [],
-  initialLogs = [],
-  initialEmailLogs = [],
-  initialSearches = [],
-  initialSpecialists = [],
-  initialPostulations = [],
-  initialCategories = [],
-  initialSuggestions = [],
-  initialEvents = [],
-  initialInscriptions = [],
-  initialContactMessages = [],
-  initialIntroSessions = [],
-  initialGlobalInvoices = [],
-  stripeConfigured = false,
-  initialLoadWarnings = [],
-}: {
+type AdminUsersClientProps = {
   initialUsers: AdminUser[];
   initialChats: AdminChat[];
   initialSupportChats: AdminChat[];
@@ -70,9 +56,58 @@ export function AdminUsersClient({
   initialContactMessages?: import("./types").AdminContactMessage[];
   initialIntroSessions?: AdminIntroSession[];
   initialGlobalInvoices?: AdminGlobalInvoice[];
+  initialLinks?: AdminMarketingLink[];
   stripeConfigured?: boolean;
   initialLoadWarnings?: string[];
-}) {
+  adminUser?: {
+    name: string;
+    email: string;
+    avatarUrl: string;
+  };
+};
+
+export function AdminUsersClient(props: AdminUsersClientProps) {
+  return (
+    <AdminFeedbackProvider>
+      <AdminUsersShell {...props} />
+    </AdminFeedbackProvider>
+  );
+}
+
+function AdminUsersShell({
+  initialUsers,
+  initialChats = [],
+  initialSupportChats = [],
+  initialLogs = [],
+  initialEmailLogs = [],
+  initialSearches = [],
+  initialSpecialists = [],
+  initialPostulations = [],
+  initialCategories = [],
+  initialSuggestions = [],
+  initialEvents = [],
+  initialInscriptions = [],
+  initialContactMessages = [],
+  initialIntroSessions = [],
+  initialGlobalInvoices = [],
+  initialLinks = [],
+  stripeConfigured = false,
+  initialLoadWarnings = [],
+  adminUser,
+}: AdminUsersClientProps) {
+  const { notify } = useAdminFeedback();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  useEffect(() => {
+    if (initialLoadWarnings.length > 0) {
+      notify({
+        type: "warning",
+        title: "Carga parcial del administrador",
+        message: `No se pudieron cargar estas secciones: ${initialLoadWarnings.join(", ")}.`,
+        autoCloseMs: 8000,
+      });
+    }
+  }, [initialLoadWarnings, notify]);
   const [users, setUsers] = useState<AdminUser[]>(initialUsers);
   const [chats] = useState<AdminChat[]>(initialChats);
   const [supportChats, setSupportChats] = useState<AdminChat[]>(initialSupportChats);
@@ -160,13 +195,15 @@ export function AdminUsersClient({
       )
     );
     try {
-      await fetch("/api/admin/posts", {
+      const res = await fetch("/api/admin/posts", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: postId, status: "approved" }),
       });
+      if (!res.ok) throw new Error("Failed");
     } catch (err) {
       console.error("Error validating post:", err);
+      notify({ type: "error", title: "Error al aprobar", message: "No se pudo aprobar la publicación." });
       fetchCommunityPosts();
     }
   };
@@ -178,13 +215,15 @@ export function AdminUsersClient({
       )
     );
     try {
-      await fetch("/api/admin/posts", {
+      const res = await fetch("/api/admin/posts", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: postId, status: "rejected" }),
       });
+      if (!res.ok) throw new Error("Failed");
     } catch (err) {
       console.error("Error rejecting post:", err);
+      notify({ type: "error", title: "Error al rechazar", message: "No se pudo rechazar la publicación." });
       fetchCommunityPosts();
     }
   };
@@ -196,13 +235,15 @@ export function AdminUsersClient({
       )
     );
     try {
-      await fetch("/api/admin/posts", {
+      const res = await fetch("/api/admin/posts", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: postId, status: "pending" }),
       });
+      if (!res.ok) throw new Error("Failed");
     } catch (err) {
       console.error("Error pausing post:", err);
+      notify({ type: "error", title: "Error al pausar", message: "No se pudo pausar la publicación." });
       fetchCommunityPosts();
     }
   };
@@ -210,11 +251,13 @@ export function AdminUsersClient({
   const handleDeletePost = async (postId: string) => {
     setCommunityPosts((prev) => prev.filter((p) => p.id !== postId));
     try {
-      await fetch(`/api/comunidad/posts/${postId}`, {
+      const res = await fetch(`/api/comunidad/posts/${postId}`, {
         method: "DELETE",
       });
+      if (!res.ok) throw new Error("Failed");
     } catch (err) {
       console.error("Error deleting post:", err);
+      notify({ type: "error", title: "Error al eliminar", message: "No se pudo eliminar la publicación." });
       fetchCommunityPosts();
     }
   };
@@ -233,16 +276,14 @@ export function AdminUsersClient({
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] text-slate-950 flex flex-col">
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       {/* Top Header Bar */}
-      <AdminHeader />
-
-      {initialLoadWarnings.length > 0 && (
-        <div className="border-b border-amber-300 bg-amber-50 px-6 py-3 text-sm text-amber-900">
-          El administrador abrió parcialmente. No se pudieron cargar estas secciones: {initialLoadWarnings.join(", ")}.
-          El detalle técnico quedó registrado para revisión.
-        </div>
-      )}
+      <AdminHeader
+        activeSectionLabel={ADMIN_TAB_LABELS[activeTab]}
+        adminUser={adminUser}
+        onOpenMobileNav={() => setMobileNavOpen(true)}
+        onSelectTab={handleTabChange}
+      />
 
       {/* Main Workspace (Vertical Nav + Active Tab Content) */}
       <div className="flex-1 flex flex-col lg:flex-row min-w-0">
@@ -254,6 +295,8 @@ export function AdminUsersClient({
           pendingPostsCount={pendingPostsCount}
           pendingSessionsCount={pendingSessionsCount}
           onSelectCategories={fetchCategoriesData}
+          mobileOpen={mobileNavOpen}
+          onCloseMobile={() => setMobileNavOpen(false)}
         />
 
         {/* Main Panel Content */}
@@ -363,6 +406,10 @@ export function AdminUsersClient({
               fetchCategoriesData={fetchCategoriesData}
             />
           )}
+
+          {activeTab === "notificaciones" && <NotificationsSettingsTab />}
+
+          {activeTab === "links" && <LinksTab initialLinks={initialLinks} />}
         </div>
       </div>
     </div>
