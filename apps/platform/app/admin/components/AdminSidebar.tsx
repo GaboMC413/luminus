@@ -3,7 +3,6 @@
 import { useState } from "react";
 import {
   Bell,
-  Building2,
   Calendar,
   CalendarCheck,
   ChevronDown,
@@ -14,6 +13,7 @@ import {
   Headset,
   HeartHandshake,
   History,
+  HouseHeart,
   Inbox,
   LayoutGrid,
   Link2,
@@ -90,7 +90,7 @@ export function AdminSidebar({
     { id: "usuarios", label: "Usuarios", icon: UserCircle, onClick: () => selectTab("usuarios") },
     { id: "suscripciones", label: "Suscripciones", icon: CreditCard, onClick: () => selectTab("suscripciones") },
     { id: "especialistas", label: "Especialistas", icon: HeartHandshake, onClick: () => selectTab("especialistas") },
-    { id: "espacios", label: "Espacios", icon: Building2, onClick: () => selectTab("espacios") },
+    { id: "espacios", label: "Espacios", icon: HouseHeart, onClick: () => selectTab("espacios") },
     {
       id: "sesiones",
       label: "Sesiones introductorias",
