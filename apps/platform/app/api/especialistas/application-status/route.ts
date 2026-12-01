@@ -13,17 +13,29 @@ export async function GET() {
   try {
     const { prisma } = await import("@/lib/db");
 
-    // Fetch user details for email
-    const user = await prisma.user.findUnique({
-      where: { id: session.userId },
-      select: { email: true },
-    });
+    const [user, specialistProfile, postulation] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: session.userId },
+        select: { email: true },
+      }),
+      prisma.specialistProfile.findUnique({
+        where: { userId: session.userId },
+        select: { createdAt: true },
+      }),
+      prisma.specialistPostulation.findFirst({
+        where: { userId: session.userId },
+        orderBy: { createdAt: "desc" },
+      }),
+    ]);
 
-    // Fetch latest postulation/application
-    const postulation = await prisma.specialistPostulation.findFirst({
-      where: { userId: session.userId },
-      orderBy: { createdAt: "desc" },
-    });
+    if (specialistProfile) {
+      return NextResponse.json({
+        hasApplication: true,
+        status: "approved",
+        createdAt: (postulation?.createdAt ?? specialistProfile.createdAt).toISOString(),
+        email: user?.email || null,
+      });
+    }
 
     if (!postulation) {
       return NextResponse.json({
@@ -33,7 +45,6 @@ export async function GET() {
       });
     }
 
-    // Map Prisma enum status to application status strings
     let statusString = "pending_review";
     if (postulation.status === "accepted") {
       statusString = "approved";

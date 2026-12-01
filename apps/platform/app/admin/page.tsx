@@ -4,6 +4,7 @@ import { listAdminUsers } from "@/lib/admin/users";
 import { listAdminChats, listAdminSupportChats } from "@/lib/admin/chats";
 import { listAdminIntroSessions } from "@/lib/admin/sessions";
 import { listGlobalStripeInvoices } from "@/lib/admin/billing";
+import { serializeAdminSpace } from "@/lib/admin/spaces";
 import { AdminUsersClient } from "./AdminUsersClient";
 
 export const runtime = "nodejs";
@@ -53,6 +54,7 @@ export default async function AdminPage() {
     emailLogsRaw,
     searchesRaw,
     specialistsRaw,
+    spacesRaw,
     postulationsRaw,
     categoriesRaw,
     suggestionsRaw,
@@ -121,12 +123,19 @@ export default async function AdminPage() {
     }), []),
     loadAdminSection("especialistas", loadWarnings, () => prisma.specialistProfile.findMany({
       include: {
+        availability: {
+          where: { isActive: true },
+          orderBy: { dayOfWeek: "asc" },
+        },
         spaces: {
           select: {
             id: true,
             userId: true,
             spaceType: true,
+            customSpaceType: true,
+            categoryArea: true,
             name: true,
+            description: true,
             address: true,
             city: true,
             country: true,
@@ -140,7 +149,16 @@ export default async function AdminPage() {
             isActive: true,
             createdAt: true,
             updatedAt: true,
-            availability: true,
+            spaceCategories: {
+              include: {
+                category: { select: { id: true, name: true } },
+              },
+            },
+            services: {
+              include: {
+                category: { select: { id: true, name: true } },
+              },
+            },
           },
         },
         courses: true,
@@ -154,6 +172,41 @@ export default async function AdminPage() {
                 fullName: true,
                 avatarUrl: true,
                 city: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    }), []),
+    loadAdminSection("espacios", loadWarnings, () => prisma.specialistSpace.findMany({
+      include: {
+        spaceCategories: {
+          include: {
+            category: { select: { id: true, name: true } },
+          },
+        },
+        services: {
+          include: {
+            category: { select: { id: true, name: true } },
+          },
+        },
+        specialist: {
+          select: {
+            userId: true,
+            specialty: true,
+            title: true,
+            user: {
+              select: {
+                email: true,
+                profile: {
+                  select: {
+                    firstName: true,
+                    lastName: true,
+                    fullName: true,
+                    avatarUrl: true,
+                  },
+                },
               },
             },
           },
@@ -298,10 +351,24 @@ export default async function AdminPage() {
     linkedinUrl: spec.linkedinUrl || "",
     instagramUrl: spec.instagramUrl || "",
     websiteUrl: spec.websiteUrl || "",
+    sessionTimezone: spec.sessionTimezone || null,
     institution: spec.institution || null,
     selectedAreas: spec.selectedAreas || [],
     resumeUrl: spec.resumeUrl || null,
-    spaces: spec.spaces || [],
+    availability: (spec.availability || []).map((av: any) => ({
+      id: av.id,
+      dayOfWeek: av.dayOfWeek,
+      startTime: av.startTime,
+      endTime: av.endTime,
+      isActive: av.isActive,
+    })),
+    spaces: (spec.spaces || []).map((sp: any) => ({
+      ...sp,
+      lat: sp.lat != null ? Number(sp.lat) : null,
+      lng: sp.lng != null ? Number(sp.lng) : null,
+      createdAt: sp.createdAt?.toISOString?.() ?? "",
+      updatedAt: sp.updatedAt?.toISOString?.() ?? "",
+    })),
     courses: spec.courses || [],
     createdAt: spec.createdAt.toISOString(),
     user: {
@@ -315,6 +382,8 @@ export default async function AdminPage() {
       },
     },
   }));
+
+  const adminSpaces = spacesRaw.map((space: any) => serializeAdminSpace(space));
 
   const postulations = postulationsRaw.map((post: any) => ({
     id: post.id,
@@ -490,6 +559,7 @@ export default async function AdminPage() {
       initialEmailLogs={emailLogs}
       initialSearches={searches}
       initialSpecialists={specialists}
+      initialSpaces={adminSpaces}
       initialPostulations={postulations}
       initialCategories={categories}
       initialSuggestions={suggestions}

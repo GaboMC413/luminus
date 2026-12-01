@@ -681,11 +681,13 @@ export function ProfileContent() {
           <EditSpecialistAvailabilityModal
             isOpen={showEditSpecialistAvailability}
             onClose={() => setShowEditSpecialistAvailability(false)}
-            initialSlots={(
-              profile.specialistProfile.spaces?.flatMap((sp: any) => sp.availability || []) || []
-            ) as AvailabilitySlotInput[]}
-            onSave={(availability: AvailabilitySlotInput[]) =>
-              handleSaveSpecialist({ availability }, "Disponibilidad de sesión introductoria actualizada.")
+            initialSlots={(profile.specialistProfile.availability || []) as AvailabilitySlotInput[]}
+            initialTimezone={profile.specialistProfile.sessionTimezone || null}
+            onSave={(availability: AvailabilitySlotInput[], sessionTimezone: string) =>
+              handleSaveSpecialist(
+                { availability, sessionTimezone },
+                "Disponibilidad de sesión introductoria actualizada."
+              )
             }
           />
         </>

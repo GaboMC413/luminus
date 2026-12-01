@@ -5,6 +5,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { SelectInput } from "@/components/ui/SelectInput";
 import { TagSelector } from "@/features/especialistas/onboarding/components/molecules/TagSelector";
+import { TIMEZONE_OPTIONS } from "@/features/especialistas/onboarding/components/Step3Sessions";
 
 const DAYS_OF_WEEK = [
   "Lunes",
@@ -31,24 +32,49 @@ interface EditSpecialistAvailabilityModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialSlots: AvailabilitySlotInput[];
-  onSave: (slots: AvailabilitySlotInput[]) => Promise<void>;
+  initialTimezone?: string | null;
+  onSave: (slots: AvailabilitySlotInput[], sessionTimezone: string) => Promise<void>;
+}
+
+function resolveTimezoneOption(raw?: string | null): string {
+  if (raw?.trim()) {
+    const clean = raw.split(" (")[0].trim().toLowerCase();
+    const match = TIMEZONE_OPTIONS.find((opt) => opt.toLowerCase().startsWith(clean));
+    if (match) return match;
+    return raw.trim();
+  }
+  try {
+    const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (detected) {
+      const match = TIMEZONE_OPTIONS.find((opt) =>
+        opt.toLowerCase().includes(detected.toLowerCase())
+      );
+      return match || detected;
+    }
+  } catch {
+    // ignore
+  }
+  return TIMEZONE_OPTIONS[0];
 }
 
 export function EditSpecialistAvailabilityModal({
   isOpen,
   onClose,
   initialSlots,
+  initialTimezone,
   onSave,
 }: EditSpecialistAvailabilityModalProps) {
   const [enabled, setEnabled] = useState(true);
   const [selectedDays, setSelectedDays] = useState<string[]>([]);
   const [startTime, setStartTime] = useState("09:00");
   const [endTime, setEndTime] = useState("18:00");
+  const [timeZone, setTimeZone] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
+    setTimeZone(resolveTimezoneOption(initialTimezone));
     if (initialSlots.length > 0) {
       setEnabled(true);
       const dayNames = initialSlots
@@ -64,7 +90,7 @@ export function EditSpecialistAvailabilityModal({
       setEndTime("18:00");
     }
     setError("");
-  }, [isOpen, initialSlots]);
+  }, [isOpen, initialSlots, initialTimezone]);
 
   const endOptions = useMemo(
     () => HOURS_OPTIONS.filter((opt) => opt.value > startTime),
@@ -99,10 +125,12 @@ export function EditSpecialistAvailabilityModal({
           }))
       : [];
 
+    const canonicalTimezone = timeZone.split(" (")[0].trim();
+
     setSaving(true);
     setError("");
     try {
-      await onSave(slots);
+      await onSave(slots, canonicalTimezone);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "No fue posible guardar la disponibilidad.");
@@ -176,10 +204,19 @@ export function EditSpecialistAvailabilityModal({
                 onSelect={setEndTime}
               />
             </div>
+
+            <SelectInput
+              label="Zona horaria"
+              options={TIMEZONE_OPTIONS}
+              value={timeZone}
+              placeholder="Seleccionar zona horaria"
+              onSelect={setTimeZone}
+              searchable
+            />
           </>
         )}
 
-        {error && <p className="text-xs font-medium text-rose-600">{error}</p>}
+        {error && <p className="text-meta text-rose-600">{error}</p>}
       </div>
     </Modal>
   );
