@@ -1,12 +1,12 @@
 /**
- * UTF-8-safe Base64 encoding/decoding for email HTML payloads so admin
- * endpoints do not trigger AWS WAF CrossSiteScripting_BODY 403 blocks.
+ * UTF-8-safe Base64 and gzip+Base64 encoding/decoding for email HTML payloads
+ * so admin endpoints do not trigger AWS WAF CrossSiteScripting_BODY or
+ * SizeRestrictions_BODY (8 KB) 403 blocks.
  */
-export function encodeHtmlBase64(html: string): string {
+function bytesToBase64(bytes: Uint8Array): string {
   if (typeof Buffer !== "undefined") {
-    return Buffer.from(html, "utf8").toString("base64");
+    return Buffer.from(bytes).toString("base64");
   }
-  const bytes = new TextEncoder().encode(html);
   let binary = "";
   for (let i = 0; i < bytes.length; i++) {
     binary += String.fromCharCode(bytes[i]);
@@ -14,22 +14,61 @@ export function encodeHtmlBase64(html: string): string {
   return btoa(binary);
 }
 
-export function decodeHtmlBase64(base64: string): string {
+function base64ToBytes(base64: string): Uint8Array {
   if (typeof Buffer !== "undefined") {
-    return Buffer.from(base64, "base64").toString("utf8");
+    return new Uint8Array(Buffer.from(base64, "base64"));
   }
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) {
     bytes[i] = binary.charCodeAt(i);
   }
-  return new TextDecoder().decode(bytes);
+  return bytes;
 }
 
-export function resolveHtmlFromPayload(payload: {
+export function encodeHtmlBase64(html: string): string {
+  return bytesToBase64(new TextEncoder().encode(html));
+}
+
+export function decodeHtmlBase64(base64: string): string {
+  return new TextDecoder().decode(base64ToBytes(base64));
+}
+
+export async function encodeHtmlGzipBase64(html: string): Promise<string> {
+  const bytes = new TextEncoder().encode(html);
+  const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("gzip"));
+  const compressed = new Uint8Array(await new Response(stream).arrayBuffer());
+  return bytesToBase64(compressed);
+}
+
+export async function decodeHtmlGzipBase64(base64: string): Promise<string> {
+  const bytes = base64ToBytes(base64);
+  const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const decompressed = new Uint8Array(await new Response(stream).arrayBuffer());
+  return new TextDecoder().decode(decompressed);
+}
+
+export async function encodeHtmlForTransport(
+  html: string
+): Promise<{ htmlContentGzipBase64: string } | { htmlContentBase64: string }> {
+  if (typeof CompressionStream !== "undefined") {
+    try {
+      return { htmlContentGzipBase64: await encodeHtmlGzipBase64(html) };
+    } catch {
+      // Fall back to plain Base64 if gzip stream fails in an older runtime.
+    }
+  }
+  return { htmlContentBase64: encodeHtmlBase64(html) };
+}
+
+export async function resolveHtmlFromPayload(payload: {
   htmlContent?: unknown;
   htmlContentBase64?: unknown;
-}): string {
+  htmlContentGzipBase64?: unknown;
+}): Promise<string> {
+  if (typeof payload?.htmlContentGzipBase64 === "string" && payload.htmlContentGzipBase64.length > 0) {
+    return decodeHtmlGzipBase64(payload.htmlContentGzipBase64);
+  }
   if (typeof payload?.htmlContentBase64 === "string" && payload.htmlContentBase64.length > 0) {
     return decodeHtmlBase64(payload.htmlContentBase64);
   }

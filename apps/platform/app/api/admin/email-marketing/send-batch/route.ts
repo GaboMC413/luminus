@@ -43,9 +43,47 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "El parámetro campaignId es requerido." }, { status: 400 });
     }
 
+    const batchSize = typeof body.batchSize === "number" ? body.batchSize : 100;
+    const delayMs = typeof body.delayMs === "number" ? body.delayMs : undefined;
+
+    if (body.stream === true) {
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        async start(controller) {
+          const emit = (payload: unknown) => {
+            controller.enqueue(encoder.encode(`${JSON.stringify(payload)}\n`));
+          };
+          try {
+            const result = await sendCampaignChunk(body.campaignId, {
+              batchSize,
+              delayMs,
+              onProgress: (event) => emit(event),
+            });
+            emit({ type: "done", success: true, ...result });
+          } catch (err: any) {
+            console.error("[POST /api/admin/email-marketing/send-batch STREAM]:", err);
+            emit({
+              type: "error",
+              success: false,
+              error: err?.message || "Error al ejecutar el lote de envío.",
+            });
+          } finally {
+            controller.close();
+          }
+        },
+      });
+
+      return new Response(stream, {
+        headers: {
+          "Content-Type": "application/x-ndjson; charset=utf-8",
+          "Cache-Control": "no-cache, no-transform",
+        },
+      });
+    }
+
     const result = await sendCampaignChunk(body.campaignId, {
-      batchSize: typeof body.batchSize === "number" ? body.batchSize : 50,
-      delayMs: typeof body.delayMs === "number" ? body.delayMs : 80,
+      batchSize,
+      delayMs,
     });
 
     return NextResponse.json({ success: true, ...result });

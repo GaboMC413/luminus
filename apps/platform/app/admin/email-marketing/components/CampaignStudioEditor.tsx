@@ -21,7 +21,7 @@ import {
   HTML_SNIPPET_PRESETS,
   syncPreheaderHtml,
 } from "@/lib/marketing/templates";
-import { encodeHtmlBase64, parseJsonResponse } from "@/lib/marketing/htmlTransport";
+import { encodeHtmlForTransport, parseJsonResponse } from "@/lib/marketing/htmlTransport";
 import {
   AudienceBuilderCatalog,
   MarketingAudienceDTO,
@@ -90,6 +90,7 @@ export function CampaignStudioEditor({
     }
     setSaving(true);
     try {
+      const htmlPayload = await encodeHtmlForTransport(draft.htmlContent);
       const res = await fetch("/api/admin/email-marketing/campaigns", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -100,7 +101,7 @@ export function CampaignStudioEditor({
           previewText: draft.previewText,
           fromName: draft.fromName,
           fromEmail: draft.fromEmail,
-          htmlContentBase64: encodeHtmlBase64(draft.htmlContent),
+          ...htmlPayload,
           audienceId: draft.audienceId,
           targetTags: draft.targetTags,
         }),
@@ -175,6 +176,7 @@ export function CampaignStudioEditor({
   const handleSendTest = async () => {
     setSendingTest(true);
     try {
+      const htmlPayload = await encodeHtmlForTransport(draft.htmlContent);
       const res = await fetch("/api/admin/email-marketing/send-test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -184,7 +186,7 @@ export function CampaignStudioEditor({
           previewText: draft.previewText,
           fromName: draft.fromName,
           fromEmail: draft.fromEmail,
-          htmlContentBase64: encodeHtmlBase64(draft.htmlContent),
+          ...htmlPayload,
           campaignId: draft.id.startsWith("new_") ? undefined : draft.id,
         }),
       });

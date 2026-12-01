@@ -52,7 +52,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: true, campaign });
     }
 
-    const htmlContent = resolveHtmlFromPayload(body);
+    const htmlContent = await resolveHtmlFromPayload(body);
     if (!body.subject || !htmlContent) {
       return NextResponse.json(
         { error: "El asunto y el contenido HTML son obligatorios." },

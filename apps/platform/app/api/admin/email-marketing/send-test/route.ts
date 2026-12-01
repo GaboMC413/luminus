@@ -13,7 +13,7 @@ export async function POST(req: Request) {
 
   try {
     const body = await req.json();
-    const htmlContent = resolveHtmlFromPayload(body);
+    const htmlContent = await resolveHtmlFromPayload(body);
     if (!body.toEmail || !body.subject || !htmlContent) {
       return NextResponse.json(
         { error: "Los campos destinatario, asunto y HTML son obligatorios." },

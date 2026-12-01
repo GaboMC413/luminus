@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import {
   generateUnsubscribeToken,
+  getNewsletterTemplates,
   injectTracking,
   renderTemplateVariables,
   syncPreheaderHtml,
@@ -17,7 +18,14 @@ vi.mock("@/lib/auth/session", () => ({
 
 import { requireAdminApi } from "@/lib/admin/requireAdmin";
 import { buildAudienceContactWhere, parseAudienceFilters } from "./service";
-import { decodeHtmlBase64, encodeHtmlBase64, resolveHtmlFromPayload } from "./htmlTransport";
+import {
+  decodeHtmlBase64,
+  decodeHtmlGzipBase64,
+  encodeHtmlBase64,
+  encodeHtmlForTransport,
+  encodeHtmlGzipBase64,
+  resolveHtmlFromPayload,
+} from "./htmlTransport";
 
 describe("Marketing Templates & Tracking", () => {
   it("syncPreheaderHtml injects and updates preheader text safely", () => {
@@ -203,14 +211,28 @@ describe("Prisma Enum Migration Alignment", () => {
   });
 });
 
-describe("HTML Base64 Transport", () => {
-  it("round-trips UTF-8 HTML payloads cleanly without WAF-triggering tags", () => {
+describe("HTML Base64 & Gzip Transport", () => {
+  it("round-trips UTF-8 HTML payloads cleanly without WAF-triggering tags", async () => {
     const html = `<!DOCTYPE html><html><body><h1>Hola Sofía</h1><a href="https://luminuslatam.com">Ir</a></body></html>`;
     const encoded = encodeHtmlBase64(html);
     expect(encoded).not.toContain("<");
     expect(encoded).not.toContain(">");
     expect(decodeHtmlBase64(encoded)).toBe(html);
-    expect(resolveHtmlFromPayload({ htmlContentBase64: encoded })).toBe(html);
-    expect(resolveHtmlFromPayload({ htmlContent: "<p>Fallback</p>" })).toBe("<p>Fallback</p>");
+    expect(await resolveHtmlFromPayload({ htmlContentBase64: encoded })).toBe(html);
+    expect(await resolveHtmlFromPayload({ htmlContent: "<p>Fallback</p>" })).toBe("<p>Fallback</p>");
+  });
+
+  it("compresses large newsletter templates below the 8 KB WAF body limit", async () => {
+    const largeHtml = getNewsletterTemplates()[1]?.html || getNewsletterTemplates()[0].html.repeat(5);
+    const transportPayload = await encodeHtmlForTransport(largeHtml);
+    expect("htmlContentGzipBase64" in transportPayload).toBe(true);
+    if ("htmlContentGzipBase64" in transportPayload) {
+      expect(transportPayload.htmlContentGzipBase64.length).toBeLessThan(8192);
+      expect(await decodeHtmlGzipBase64(transportPayload.htmlContentGzipBase64)).toBe(largeHtml);
+    }
+    expect(await resolveHtmlFromPayload(transportPayload)).toBe(largeHtml);
+
+    const directGzip = await encodeHtmlGzipBase64(largeHtml);
+    expect(await resolveHtmlFromPayload({ htmlContentGzipBase64: directGzip })).toBe(largeHtml);
   });
 });
