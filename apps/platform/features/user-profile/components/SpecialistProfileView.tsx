@@ -183,7 +183,7 @@ export function SpecialistProfileView({
   const courses = specialist?.courses || [];
   const spaces = specialist?.spaces || [];
 
-  const availability = spaces.flatMap((space: any) => space.availability || []);
+  const availability = specialist?.availability || [];
   const activeAvailability = useMemo(
     () => availability.filter((item: any) => item.isActive !== false),
     [availability]

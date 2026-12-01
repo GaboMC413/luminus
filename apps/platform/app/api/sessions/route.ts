@@ -298,13 +298,8 @@ export async function POST(request: Request) {
           profile: true,
           specialistProfile: {
             include: {
-              spaces: {
-                where: { isActive: true },
-                include: {
-                  availability: {
-                    where: { isActive: true, dayOfWeek },
-                  },
-                },
+              availability: {
+                where: { isActive: true, dayOfWeek },
               },
             },
           },
@@ -340,9 +335,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: "Especialista no encontrado." }, { status: 404 });
     }
 
-    const activeDayRules = specialist.specialistProfile.spaces.flatMap(
-      (space: any) => space.availability || []
-    );
+    const activeDayRules = specialist.specialistProfile.availability || [];
     const startMin = toMinutes(startTime);
     const endMin = toMinutes(endTime);
     const matchesAvailability = activeDayRules.some(

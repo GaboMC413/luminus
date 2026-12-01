@@ -120,6 +120,53 @@ export type AdminSearch = {
   };
 };
 
+export type AdminSpace = {
+  id: string;
+  userId: string | null;
+  name: string;
+  spaceType: string | null;
+  customSpaceType: string | null;
+  categoryArea: string | null;
+  description: string | null;
+  address: string | null;
+  city: string | null;
+  country: string | null;
+  lat: number | null;
+  lng: number | null;
+  googlePlaceId: string | null;
+  googleMapsUrl: string | null;
+  phone: string | null;
+  website: string | null;
+  coverUrl: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  spaceCategories: Array<{
+    categoryId: string;
+    category: { id: string; name: string } | null;
+  }>;
+  services: Array<{
+    id: string;
+    name: string;
+    isCustom: boolean;
+    category: { id: string; name: string } | null;
+  }>;
+  specialist: {
+    userId: string;
+    specialty: string;
+    title: string;
+    user: {
+      email: string;
+      profile: {
+        firstName: string;
+        lastName: string;
+        fullName: string;
+        avatarUrl: string;
+      };
+    };
+  } | null;
+};
+
 export type AdminSpecialist = {
   userId: string;
   specialty: string;
@@ -129,9 +176,17 @@ export type AdminSpecialist = {
   linkedinUrl: string;
   instagramUrl: string;
   websiteUrl: string;
+  sessionTimezone?: string | null;
   institution: string | null;
   selectedAreas: any;
   resumeUrl: string | null;
+  availability?: Array<{
+    id?: string;
+    dayOfWeek: number;
+    startTime: string;
+    endTime: string;
+    isActive?: boolean;
+  }>;
   spaces?: any[];
   courses?: any[];
   createdAt: string;
@@ -398,6 +453,7 @@ export type AdminTab =
   | "usuarios"
   | "suscripciones"
   | "especialistas"
+  | "espacios"
   | "sesiones"
   | "chats"
   | "soporte"

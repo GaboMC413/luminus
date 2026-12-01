@@ -481,7 +481,8 @@ export async function GET(request: Request) {
     if (!user.profile?.isOnboarded) {
       if (
         storedState?.redirect &&
-        (storedState.redirect.includes("/auth/registrarse/especialista") ||
+        (storedState.redirect.includes("/unirme/especialista") ||
+          storedState.redirect.includes("/auth/registrarse/especialista") ||
           storedState.redirect.includes("/especialistas"))
       ) {
         return redirectTo(requestUrl, storedState.redirect);

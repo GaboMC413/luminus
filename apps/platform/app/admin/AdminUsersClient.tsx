@@ -9,6 +9,7 @@ import {
   AdminEmailLog,
   AdminSearch,
   AdminSpecialist,
+  AdminSpace,
   AdminPostulation,
   AdminCategory,
   AdminSuggestion,
@@ -30,6 +31,7 @@ import { SupportChatsTab } from "./components/tabs/SupportChatsTab";
 import { LogsTab } from "./components/tabs/LogsTab";
 import { SearchesTab } from "./components/tabs/SearchesTab";
 import { SpecialistsTab } from "./components/tabs/SpecialistsTab";
+import { SpacesTab } from "./components/tabs/SpacesTab";
 import { EmailLogsTab } from "./components/tabs/EmailLogsTab";
 import { MarketingTab } from "./components/tabs/MarketingTab";
 import { CategoriesTab } from "./components/tabs/CategoriesTab";
@@ -48,6 +50,7 @@ type AdminUsersClientProps = {
   initialEmailLogs: AdminEmailLog[];
   initialSearches: AdminSearch[];
   initialSpecialists: AdminSpecialist[];
+  initialSpaces?: AdminSpace[];
   initialPostulations: AdminPostulation[];
   initialCategories?: AdminCategory[];
   initialSuggestions?: AdminSuggestion[];
@@ -82,6 +85,7 @@ function AdminUsersShell({
   initialEmailLogs = [],
   initialSearches = [],
   initialSpecialists = [],
+  initialSpaces = [],
   initialPostulations = [],
   initialCategories = [],
   initialSuggestions = [],
@@ -116,6 +120,8 @@ function AdminUsersShell({
   const [contactMessages] = useState<import("./types").AdminContactMessage[]>(initialContactMessages);
   const [searches] = useState<AdminSearch[]>(initialSearches);
   const [specialists, setSpecialists] = useState<AdminSpecialist[]>(initialSpecialists);
+  const [spaces, setSpaces] = useState<AdminSpace[]>(initialSpaces);
+  const [selectedSpaceId, setSelectedSpaceId] = useState<string | null>(initialSpaces[0]?.id ?? null);
   const [postulations, setPostulations] = useState<AdminPostulation[]>(initialPostulations);
   const [categories, setCategories] = useState<AdminCategory[]>(initialCategories);
   const [suggestions, setSuggestions] = useState<AdminSuggestion[]>(initialSuggestions);
@@ -371,6 +377,23 @@ function AdminUsersShell({
               setUserSubTab={setUserSubTab}
               setActiveTab={handleTabChange}
               onOpenSession={handleOpenSession}
+              onOpenSpace={(spaceId) => {
+                setSelectedSpaceId(spaceId);
+                handleTabChange("espacios");
+              }}
+            />
+          )}
+
+          {activeTab === "espacios" && (
+            <SpacesTab
+              spaces={spaces}
+              setSpaces={setSpaces}
+              specialists={specialists}
+              selectedSpaceId={selectedSpaceId}
+              setSelectedSpaceId={setSelectedSpaceId}
+              setSelectedSpecialistUserId={setSelectedSpecialistUserId}
+              setSpecialistSubTab={setSpecialistSubTab}
+              setActiveTab={handleTabChange}
             />
           )}
 

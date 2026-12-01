@@ -132,6 +132,10 @@ export async function GET() {
             courses: {
               where: { isActive: true },
             },
+            availability: {
+              where: { isActive: true },
+              orderBy: { dayOfWeek: "asc" },
+            },
             spaces: {
               where: { isActive: true },
               include: {
@@ -141,10 +145,6 @@ export async function GET() {
                 },
                 services: {
                   include: { category: true },
-                },
-                availability: {
-                  where: { isActive: true },
-                  orderBy: { dayOfWeek: "asc" },
                 },
               },
             },
@@ -371,6 +371,10 @@ export async function PATCH(request: Request) {
           const val = sp.websiteUrl.trim();
           spUpdate.websiteUrl = val ? normalizeWebsiteUrl(val) : null;
         }
+        if (typeof sp.sessionTimezone === "string") {
+          const val = sp.sessionTimezone.split(" (")[0].trim();
+          spUpdate.sessionTimezone = val || null;
+        }
         if (Array.isArray(sp.selectedAreas)) {
           spUpdate.selectedAreas = sp.selectedAreas
             .filter((area): area is string => typeof area === "string" && area.trim().length > 0)
@@ -548,47 +552,20 @@ export async function PATCH(request: Request) {
               }))
               .filter((slot) => slot.dayOfWeek >= 0 && slot.dayOfWeek <= 6 && slot.startTime && slot.endTime);
 
-            let primarySpace = await tx.specialistSpace.findFirst({
-              where: { userId: session.userId, isActive: true },
-              orderBy: { createdAt: "asc" },
-              select: { id: true },
+            await tx.specialistAvailability.deleteMany({
+              where: { userId: session.userId },
             });
 
-            if (!primarySpace && slots.length > 0) {
-              primarySpace = await tx.specialistSpace.create({
-                data: {
+            if (slots.length > 0) {
+              await tx.specialistAvailability.createMany({
+                data: slots.map((slot) => ({
                   userId: session.userId,
-                  name: "Atención Online / Consultorio",
-                  spaceType: "CONSULTORIO",
+                  dayOfWeek: slot.dayOfWeek,
+                  startTime: slot.startTime,
+                  endTime: slot.endTime,
                   isActive: true,
-                },
-                select: { id: true },
+                })),
               });
-            }
-
-            if (primarySpace) {
-              const allSpaces = await tx.specialistSpace.findMany({
-                where: { userId: session.userId },
-                select: { id: true },
-              });
-              const spaceIds = allSpaces.map((item: { id: string }) => item.id);
-              if (spaceIds.length > 0) {
-                await tx.specialistAvailability.deleteMany({
-                  where: { spaceId: { in: spaceIds } },
-                });
-              }
-
-              if (slots.length > 0) {
-                await tx.specialistAvailability.createMany({
-                  data: slots.map((slot) => ({
-                    spaceId: primarySpace!.id,
-                    dayOfWeek: slot.dayOfWeek,
-                    startTime: slot.startTime,
-                    endTime: slot.endTime,
-                    isActive: true,
-                  })),
-                });
-              }
             }
           }
         }
@@ -611,6 +588,10 @@ export async function PATCH(request: Request) {
               courses: {
                 where: { isActive: true },
               },
+              availability: {
+                where: { isActive: true },
+                orderBy: { dayOfWeek: "asc" },
+              },
               spaces: {
                 where: { isActive: true },
                 include: {
@@ -620,10 +601,6 @@ export async function PATCH(request: Request) {
                   },
                   services: {
                     include: { category: true },
-                  },
-                  availability: {
-                    where: { isActive: true },
-                    orderBy: { dayOfWeek: "asc" },
                   },
                 },
               },

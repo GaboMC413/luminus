@@ -43,6 +43,7 @@ interface SpecialistsTabProps {
   setUserSubTab: (tab: "activos" | "cerradas" | "deshabilitados") => void;
   setActiveTab: (tab: AdminTab) => void;
   onOpenSession?: (sessionId: string) => void;
+  onOpenSpace?: (spaceId: string) => void;
 }
 
 export function SpecialistsTab({
@@ -60,6 +61,7 @@ export function SpecialistsTab({
   setUserSubTab,
   setActiveTab,
   onOpenSession,
+  onOpenSpace,
 }: SpecialistsTabProps) {
   const { notify, confirm } = useAdminFeedback();
   const [specialistSearch, setSpecialistSearch] = useState("");
@@ -147,6 +149,7 @@ export function SpecialistsTab({
     setIsProcessingAction(true);
 
     const payload = {
+      action: "update",
       userId: selectedSpecialist.userId,
       specialty: String(formData.get("specialty") || ""),
       title: String(formData.get("title") || ""),
@@ -209,6 +212,19 @@ export function SpecialistsTab({
           "domingo": 6, "dom": 6
         };
 
+        const initialAvailability =
+          acceptedPostulation.sessionsData?.enabled &&
+          Array.isArray(acceptedPostulation.sessionsData.selectedDays)
+            ? acceptedPostulation.sessionsData.selectedDays.map((day: string) => {
+                const cleanedName = day.trim().toLowerCase();
+                return {
+                  dayOfWeek: dayMap[cleanedName] !== undefined ? dayMap[cleanedName] : 0,
+                  startTime: acceptedPostulation.sessionsData.startTime || "09:00",
+                  endTime: acceptedPostulation.sessionsData.endTime || "18:00",
+                };
+              })
+            : [];
+
         const initialSpaces = acceptedPostulation.clinicData ? [
           {
             name: acceptedPostulation.clinicData.clinicName || "Consultorio principal",
@@ -219,16 +235,6 @@ export function SpecialistsTab({
             country: acceptedPostulation.clinicData.clinicCountry || null,
             phone: acceptedPostulation.clinicData.clinicPhone || null,
             website: acceptedPostulation.clinicData.clinicWebsite || null,
-            availability: acceptedPostulation.sessionsData?.enabled && Array.isArray(acceptedPostulation.sessionsData.selectedDays)
-              ? acceptedPostulation.sessionsData.selectedDays.map((day: string) => {
-                  const cleanedName = day.trim().toLowerCase();
-                  return {
-                    dayOfWeek: dayMap[cleanedName] !== undefined ? dayMap[cleanedName] : 0,
-                    startTime: acceptedPostulation.sessionsData.startTime || "09:00",
-                    endTime: acceptedPostulation.sessionsData.endTime || "18:00",
-                  };
-                })
-              : []
           }
         ] : [];
 
@@ -254,9 +260,13 @@ export function SpecialistsTab({
             linkedinUrl: acceptedPostulation.linkedinUrl,
             instagramUrl: acceptedPostulation.instagramUrl,
             websiteUrl: acceptedPostulation.websiteUrl,
+            sessionTimezone: acceptedPostulation.sessionsData?.timeZone
+              ? String(acceptedPostulation.sessionsData.timeZone).split(" (")[0].trim()
+              : null,
             institution: acceptedPostulation.institution,
             selectedAreas: acceptedPostulation.selectedAreas,
             resumeUrl: acceptedPostulation.resumeUrl,
+            availability: initialAvailability,
             spaces: initialSpaces,
             courses: initialCourses,
             createdAt: acceptedPostulation.createdAt,
@@ -670,18 +680,15 @@ export function SpecialistsTab({
                               {space.website && <p>🔗 <a href={space.website} target="_blank" rel="noreferrer" className="underline hover:text-black">{space.website}</a></p>}
                             </div>
 
-                            {/* Space Availability */}
-                            {space.availability && space.availability.length > 0 && (
-                              <div className="mt-3 pt-2 border-t border-slate-100">
-                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Horarios de Atención</span>
-                                <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-slate-600">
-                                  {space.availability.map((avail: any, aIdx: number) => (
-                                    <div key={aIdx} className="flex justify-between">
-                                      <span className="font-medium">{DAY_NAMES[avail.dayOfWeek] || "Día"}:</span>
-                                      <span>{avail.startTime} - {avail.endTime}</span>
-                                    </div>
-                                  ))}
-                                </div>
+                            {space.id && onOpenSpace && (
+                              <div className="mt-2.5 pt-2 border-t border-slate-100">
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenSpace(space.id)}
+                                  className="text-xs font-semibold text-slate-700 hover:text-slate-950 underline bg-transparent border-none p-0 cursor-pointer"
+                                >
+                                  Ver en Espacios
+                                </button>
                               </div>
                             )}
                           </div>
@@ -777,6 +784,34 @@ export function SpecialistsTab({
                         </div>
                       </div>
                     )}
+
+                  {/* Introductory Sessions Availability */}
+                  <div>
+                    <h3 className="text-[11.5px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                      Disponibilidad de Sesiones Introductorias
+                    </h3>
+                    {selectedSpecialist.availability && selectedSpecialist.availability.length > 0 ? (
+                      <div className="bg-slate-50/50 rounded-xl p-3.5 border border-slate-100 flex flex-col gap-2">
+                        {selectedSpecialist.sessionTimezone && (
+                          <div className="text-xs text-slate-500">
+                            Zona horaria: <span className="font-semibold text-slate-700">{selectedSpecialist.sessionTimezone}</span>
+                          </div>
+                        )}
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-600">
+                          {selectedSpecialist.availability.map((avail: any, aIdx: number) => (
+                            <div key={avail.id || aIdx} className="flex justify-between">
+                              <span className="font-medium text-slate-800">{DAY_NAMES[avail.dayOfWeek] || "Día"}:</span>
+                              <span>{avail.startTime} - {avail.endTime}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="bg-slate-50/50 rounded-xl p-4 text-xs text-slate-400 italic">
+                        No ofrece sesiones introductorias o aún no configuró horarios.
+                      </div>
+                    )}
+                  </div>
 
                   {/* Introductory Sessions Received */}
                   <div>
@@ -1030,7 +1065,7 @@ export function SpecialistsTab({
                     type="button"
                     onClick={() => handlePostulationAction(selectedPostulation.id, "accept")}
                     disabled={isProcessingAction}
-                    className="px-3.5 py-2 rounded-xl bg-black hover:-slate- text-white text-xs font-bold transition active:scale-95 border-none cursor-pointer disabled:opacity-50 h-9 flex items-center justify-center"
+                    className="px-3.5 py-2 rounded-xl bg-black hover:bg-slate-800 text-white text-xs font-bold transition active:scale-95 border-none cursor-pointer disabled:opacity-50 h-9 flex items-center justify-center"
                   >
                     Aceptar
                   </button>

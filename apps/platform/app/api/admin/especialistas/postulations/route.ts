@@ -105,6 +105,15 @@ export async function PATCH(request: Request) {
         data: { status: "accepted" },
       });
 
+      const sData =
+        postulation.sessionsData && typeof postulation.sessionsData === "object"
+          ? (postulation.sessionsData as Record<string, any>)
+          : null;
+      const resolvedSessionTimezone =
+        typeof sData?.timeZone === "string" && sData.timeZone.trim()
+          ? sData.timeZone.split(" (")[0].trim() || null
+          : null;
+
       // Create or update SpecialistProfile
       await prisma.specialistProfile.upsert({
         where: { userId: postulation.userId },
@@ -116,6 +125,7 @@ export async function PATCH(request: Request) {
           linkedinUrl: postulation.linkedinUrl,
           instagramUrl: postulation.instagramUrl,
           websiteUrl: postulation.websiteUrl,
+          sessionTimezone: resolvedSessionTimezone,
           institution: postulation.institution,
           selectedAreas: postulation.selectedAreas || undefined,
           resumeUrl: postulation.resumeUrl,
@@ -129,11 +139,69 @@ export async function PATCH(request: Request) {
           linkedinUrl: postulation.linkedinUrl,
           instagramUrl: postulation.instagramUrl,
           websiteUrl: postulation.websiteUrl,
+          sessionTimezone: resolvedSessionTimezone,
           institution: postulation.institution,
           selectedAreas: postulation.selectedAreas || undefined,
           resumeUrl: postulation.resumeUrl,
         },
       });
+
+      // Handle Introductory Session availability (independent of Spaces)
+      await prisma.specialistAvailability.deleteMany({
+        where: { userId: postulation.userId },
+      });
+
+      if (sData?.enabled && Array.isArray(sData.selectedDays)) {
+        const dayMap: Record<string, number> = {
+          lunes: 0,
+          lun: 0,
+          martes: 1,
+          mar: 1,
+          miércoles: 2,
+          miercoles: 2,
+          mie: 2,
+          jueves: 3,
+          jue: 3,
+          viernes: 4,
+          vie: 4,
+          sábado: 5,
+          sabado: 5,
+          sab: 5,
+          domingo: 6,
+          dom: 6,
+        };
+
+        const availabilities = sData.selectedDays
+          .map((dayName: string) => {
+            const cleanedName = String(dayName || "").trim().toLowerCase();
+            const dayOfWeek = dayMap[cleanedName];
+            if (dayOfWeek === undefined) return null;
+            return {
+              userId: postulation.userId,
+              dayOfWeek,
+              startTime: sData.startTime || "09:00",
+              endTime: sData.endTime || "18:00",
+              isActive: true,
+            };
+          })
+          .filter(
+            (
+              row
+            ): row is {
+              userId: string;
+              dayOfWeek: number;
+              startTime: string;
+              endTime: string;
+              isActive: boolean;
+            } => Boolean(row)
+          );
+
+        if (availabilities.length > 0) {
+          await prisma.specialistAvailability.createMany({
+            data: availabilities,
+          });
+        }
+      }
 
       // Handle spaces (SpecialistSpace) and availability (SpecialistAvailability)
       if (postulation.clinicData && typeof postulation.clinicData === "object") {
@@ -248,45 +316,6 @@ export async function PATCH(request: Request) {
             await prisma.specialistSpaceService.createMany({
               data: servicesToInsert,
             });
-          }
-        }
-
-        // Handle availability (SpecialistAvailability)
-        if (postulation.sessionsData && typeof postulation.sessionsData === "object") {
-          const sData = postulation.sessionsData as any;
-          if (sData.enabled && Array.isArray(sData.selectedDays)) {
-            // Delete old availability for this space
-            await prisma.specialistAvailability.deleteMany({
-              where: { spaceId },
-            });
-
-            const dayMap: Record<string, number> = {
-              "lunes": 0, "lun": 0,
-              "martes": 1, "mar": 1,
-              "miércoles": 2, "miercoles": 2, "mie": 2,
-              "jueves": 3, "jue": 3,
-              "viernes": 4, "vie": 4,
-              "sábado": 5, "sabado": 5, "sab": 5,
-              "domingo": 6, "dom": 6
-            };
-
-            const availabilities = sData.selectedDays.map((dayName: string) => {
-              const cleanedName = dayName.trim().toLowerCase();
-              const dayOfWeek = dayMap[cleanedName] !== undefined ? dayMap[cleanedName] : 0;
-              return {
-                spaceId,
-                dayOfWeek,
-                startTime: sData.startTime || "09:00",
-                endTime: sData.endTime || "18:00",
-                isActive: true,
-              };
-            });
-
-            if (availabilities.length > 0) {
-              await prisma.specialistAvailability.createMany({
-                data: availabilities,
-              });
-            }
           }
         }
       }

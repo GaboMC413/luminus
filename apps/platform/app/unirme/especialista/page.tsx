@@ -11,8 +11,26 @@ export const metadata: Metadata = {
 export default async function UnirmeEspecialistaPage() {
   const session = await getCurrentSession();
   if (session) {
-    // If already authenticated, redirect straight to in-app specialist onboarding
-    redirect("/especialistas/unirme");
+    const { prisma } = await import("@/lib/db");
+    const user = await prisma.user.findUnique({
+      where: { id: session.userId },
+      select: {
+        status: true,
+        profile: { select: { isOnboarded: true } },
+        specialistProfile: { select: { userId: true } },
+        specialistPostulations: { select: { id: true }, take: 1 },
+      },
+    });
+
+    const alreadyOnboardedOrApplied =
+      user?.status === "active" &&
+      (Boolean(user.profile?.isOnboarded) ||
+        Boolean(user.specialistProfile) ||
+        user.specialistPostulations.length > 0);
+
+    if (alreadyOnboardedOrApplied) {
+      redirect("/especialistas/unirme");
+    }
   }
 
   return <SpecialistSignUpWizard />;

@@ -1,18 +1,11 @@
 "use client";
 
 import React from "react";
-import { Clock, ExternalLink, Globe, MapPin, Phone } from "lucide-react";
+import { ExternalLink, Globe, MapPin, Phone } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { formatSpaceAddress } from "@/utils/locationUtils";
 import { resolveSocialHref } from "@/utils/socialLinks";
-
-export interface SpaceDetailAvailability {
-  dayOfWeek: number;
-  startTime: string;
-  endTime: string;
-  isActive?: boolean;
-}
 
 export interface SpaceDetailService {
   id?: string;
@@ -39,7 +32,6 @@ export interface SpaceDetailItem {
   coverUrl?: string | null;
   spaceCategories?: Array<string | { category?: { name?: string | null } | null }>;
   services?: SpaceDetailService[];
-  availability?: SpaceDetailAvailability[];
 }
 
 interface SpaceDetailModalProps {
@@ -53,16 +45,6 @@ const SPACE_TYPE_LABELS: Record<string, string> = {
   ESTUDIO: "Estudio / Sala",
   ONLINE: "Atención Online",
 };
-
-const FULL_DAY_LABELS = [
-  "Lunes",
-  "Martes",
-  "Miércoles",
-  "Jueves",
-  "Viernes",
-  "Sábado",
-  "Domingo",
-];
 
 function formatSpaceType(spaceType?: string | null, customSpaceType?: string | null) {
   if (customSpaceType?.trim()) return customSpaceType.trim();
@@ -95,11 +77,6 @@ export function SpaceDetailModal({ space, onClose }: SpaceDetailModalProps) {
   const hasCoordinates = space.lat != null && space.lng != null;
   const canEmbedMap = Boolean(hasCoordinates && googleMapsApiKey);
   const websiteHref = space.website ? resolveSocialHref("website", space.website) : null;
-
-  const activeAvailability = (space.availability || [])
-    .filter((av) => av.isActive !== false)
-    .slice()
-    .sort((a, b) => a.dayOfWeek - b.dayOfWeek);
 
   return (
     <Modal
@@ -227,25 +204,6 @@ export function SpaceDetailModal({ space, onClose }: SpaceDetailModalProps) {
                   className="h-7 px-3 inline-flex items-center rounded-full bg-slate-100/80 text-meta text-slate-700 font-medium"
                 >
                   {service.name}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {activeAvailability.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <span className="text-label text-slate-700 flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-slate-400" />
-              <span>Horarios de atención</span>
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {activeAvailability.map((av, idx) => (
-                <span
-                  key={`${av.dayOfWeek}-${av.startTime}-${idx}`}
-                  className="h-7 px-3 inline-flex items-center rounded-full bg-slate-50 text-meta text-slate-600 font-medium"
-                >
-                  {FULL_DAY_LABELS[av.dayOfWeek] || "Día"} · {av.startTime} – {av.endTime}
                 </span>
               ))}
             </div>

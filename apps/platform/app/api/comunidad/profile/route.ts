@@ -49,6 +49,10 @@ export async function GET(request: Request) {
             courses: {
               where: { isActive: true },
             },
+            availability: {
+              where: { isActive: true },
+              orderBy: { dayOfWeek: "asc" },
+            },
             spaces: {
               where: { isActive: true },
               include: {
@@ -58,10 +62,6 @@ export async function GET(request: Request) {
                 },
                 services: {
                   include: { category: true },
-                },
-                availability: {
-                  where: { isActive: true },
-                  orderBy: { dayOfWeek: "asc" },
                 },
               },
             },
@@ -206,6 +206,13 @@ export async function GET(request: Request) {
           linkedinUrl: user.specialistProfile.linkedinUrl,
           instagramUrl: user.specialistProfile.instagramUrl,
           websiteUrl: user.specialistProfile.websiteUrl,
+          sessionTimezone: user.specialistProfile.sessionTimezone || null,
+          availability: (user.specialistProfile.availability || []).map((av: any) => ({
+            dayOfWeek: av.dayOfWeek,
+            startTime: av.startTime,
+            endTime: av.endTime,
+            isActive: av.isActive,
+          })),
           courses: (user.specialistProfile.courses || []).map((c: any) => ({
             id: c.id,
             name: c.name,
@@ -241,12 +248,6 @@ export async function GET(request: Request) {
               name: srv.name,
               isCustom: srv.isCustom,
               category: srv.category ? { id: srv.category.id, name: srv.category.name } : null,
-            })),
-            availability: (s.availability || []).map((av: any) => ({
-              dayOfWeek: av.dayOfWeek,
-              startTime: av.startTime,
-              endTime: av.endTime,
-              isActive: av.isActive,
             })),
           })),
         } : null,

@@ -291,7 +291,7 @@ export default function SpecialistSignUpWizard() {
   };
 
   const handleGoogleSignUp = () => {
-    const redirectUrl = "/auth/registrarse/especialista?step=personal";
+    const redirectUrl = "/unirme/especialista?step=personal";
     window.location.href = `/api/auth/cognito/start?provider=google&intent=signup&redirect=${encodeURIComponent(redirectUrl)}`;
   };
 

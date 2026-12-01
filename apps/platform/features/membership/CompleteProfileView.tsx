@@ -15,6 +15,7 @@ import { INTEREST_CATEGORIES, MAX_USER_INTERESTS } from "@/utils/constants";
 import { renderCategoryIconByKey } from "@/components/ui/InterestPill";
 import { PhotoEditor } from "@/components/ui/PhotoEditor";
 import { uploadAvatar } from "@/lib/uploadAvatar";
+import { getSafeRedirectUrl } from "@/lib/utils/url";
 import {
   Sun,
   Smile,
@@ -963,7 +964,14 @@ export default function CompleteProfileView() {
               <Button
                 type="button"
                 variant="primary"
-                onClick={() => router.push("/inicio?welcome=1")}
+                onClick={() => {
+                  const params =
+                    typeof window !== "undefined"
+                      ? new URLSearchParams(window.location.search)
+                      : null;
+                  const target = getSafeRedirectUrl(params?.get("redirect"), "/inicio?welcome=1");
+                  router.push(target);
+                }}
                 className="w-full flex items-center justify-center gap-2 h-12 text-base font-semibold shadow-md hover:shadow-lg transition-all"
               >
                 <span>Ingresar</span>
