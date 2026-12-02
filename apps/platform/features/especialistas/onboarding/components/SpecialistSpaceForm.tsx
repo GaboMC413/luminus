@@ -9,7 +9,7 @@ import { InputField } from "@/components/ui/InputField";
 import { PhoneInput } from "@/components/ui/PhoneInput";
 import { SelectInput } from "@/components/ui/SelectInput";
 import { TextAreaField } from "@/components/ui/TextAreaField";
-import { MapPin, Loader2, Check, Upload, Trash2 } from "lucide-react";
+import { MapPin, Loader2, Check, Upload, Trash2, Search } from "lucide-react";
 import {
   INTEREST_CATEGORIES,
   SPACE_TYPE_OPTIONS_CONFIG,
@@ -810,20 +810,21 @@ export function SpecialistSpaceForm({
 
       {/* SECTION: INFORMACIÓN DEL ESPACIO */}
       <div ref={step1Ref} className="flex flex-col gap-4">
-        <h3 className="text-base font-bold text-slate-900 font-jakarta pb-2 border-b border-slate-100">
+        <h3 className="text-base font-bold text-slate-900 font-jakarta">
           Información del espacio
         </h3>
 
-        <div className="flex flex-col gap-1.5">
-          <h4 className="text-xs font-bold text-slate-800 font-jakarta">
-            Buscar en Google Places
-          </h4>
+        <div className="rounded-xl bg-slate-50/80 border border-slate-200/80 p-3.5 flex flex-col gap-2">
+          <div className="flex items-center gap-1.5 text-label text-slate-700">
+            <Search className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            <span>Buscar en Google Places</span>
+          </div>
           <PlacesSearchAutocomplete
             onPlaceSelect={handleSelectPlace}
             placeholder="Buscar por nombre o dirección"
-            clearOnSelect={true}
+            clearOnSelect={false}
           />
-          <p className="text-slate-500 text-xs ml-1">
+          <p className="text-meta text-slate-500 m-0">
             Selecciona un resultado para completar los datos.
           </p>
         </div>

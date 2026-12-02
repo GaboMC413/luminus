@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/Button";
 import { InputField } from "@/components/ui/InputField";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
 import type { TurnstileInstance } from "@marsidev/react-turnstile";
-import { VerificationModal } from "@/features/auth/VerificationModal";
 import { PersonalData } from "@/features/auth/registration/PersonalData";
 import { Step1Intro } from "@/features/especialistas/onboarding/components/Step1Intro";
 import { Step2Profile } from "@/features/especialistas/onboarding/components/Step2Profile";
@@ -21,6 +20,9 @@ import { SocialLink, CourseItem } from "@/features/especialistas/onboarding/type
 import { uploadResume } from "@/lib/uploadResume";
 import { trackPlatformRegistration } from "@/lib/meta-pixel";
 import { trackRegistrationError } from "@/lib/registrationAuditTracker";
+import { loginWithFacebook } from "@/lib/auth/facebookSdk";
+import { clearClientUserSessionState } from "@/lib/auth/clientSessionCleanup";
+import { Check } from "lucide-react";
 
 const specialtyOptions = [
   "Crecimiento personal",
@@ -87,14 +89,16 @@ export default function SpecialistSignUpWizard() {
   // Credentials State (Step 2)
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [repeatPassword, setRepeatPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [authMessage, setAuthMessage] = useState({ text: "", type: "" });
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const turnstileRef = useRef<TurnstileInstance | undefined>(undefined);
-  const [verifyModalOpen, setVerifyModalOpen] = useState(false);
-  const [verifyEmail, setVerifyEmail] = useState("");
   const [existingAccountEmail, setExistingAccountEmail] = useState<string | null>(null);
+
+  const hasMinLength = password.length >= 8;
+  const hasLetter = /[a-zA-Z]/.test(password);
+  const hasNumber = /[0-9]/.test(password);
+  const isPasswordValid = hasMinLength && hasLetter && hasNumber;
 
   // Step 1: Terms
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -219,49 +223,44 @@ export default function SpecialistSignUpWizard() {
     setMaxVisitedStep((prev) => Math.max(prev, targetStep));
   };
 
-  // Handle Credentials Signup (Step 2)
+  // Handle Credentials Signup (Step 2 - register-v2 without verification code)
   const handleCredentialsSignUp = async () => {
-    if (!email || !password || !repeatPassword) {
-      setAuthMessage({ text: "Por favor, completa todos los campos.", type: "error" });
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail || !normalizedEmail.includes("@")) {
+      setAuthMessage({ text: "Por favor ingresa un correo electrónico válido.", type: "error" });
       return;
     }
-    if (password !== repeatPassword) {
-      setAuthMessage({ text: "Las contraseñas no coinciden.", type: "error" });
+    if (!isPasswordValid) {
+      setAuthMessage({ text: "La contraseña debe cumplir con todos los requisitos de seguridad.", type: "error" });
       return;
     }
-    if (password.length < 8) {
-      setAuthMessage({ text: "La contraseña debe tener al menos 8 caracteres.", type: "error" });
-      return;
-    }
-    if (!/[A-Z]/.test(password) || !/[a-z]/.test(password)) {
-      setAuthMessage({ text: "La contraseña debe incluir letras mayúsculas y minúsculas.", type: "error" });
-      return;
-    }
-    if (!/\d/.test(password) || !/[^A-Za-z0-9áéíóúÁÉÍÓÚñÑüÜ\s]/.test(password)) {
-      setAuthMessage({ text: "La contraseña debe incluir al menos un número y un símbolo.", type: "error" });
+    if (!turnstileToken) {
+      setAuthMessage({ text: "Verificando seguridad. Intenta nuevamente en un momento.", type: "error" });
       return;
     }
 
     setLoading(true);
     setAuthMessage({ text: "", type: "" });
+    setExistingAccountEmail(null);
 
     try {
-      const response = await fetch("/api/auth/register", {
+      const response = await fetch("/api/auth/register-v2", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ email, password, turnstileToken }),
+        body: JSON.stringify({
+          action: "start_registration",
+          email: normalizedEmail,
+          password,
+          plan: "free",
+          billing: "monthly",
+          turnstileToken,
+        }),
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
-      if (response.status === 202 && data.code === "REQUIRES_VERIFICATION") {
-        setVerifyEmail(email);
-        setVerifyModalOpen(true);
-        return;
-      }
-
-      if (response.status === 409) {
-        setExistingAccountEmail(email);
+      if (response.status === 409 || data.code === "EMAIL_EXISTS") {
+        setExistingAccountEmail(normalizedEmail);
         setAuthMessage({ text: "", type: "" });
         return;
       }
@@ -270,8 +269,8 @@ export default function SpecialistSignUpWizard() {
         setExistingAccountEmail(null);
         trackRegistrationError({
           step: "Registro Especialista - Credenciales",
-          action: "POST /api/auth/register",
-          userEmail: email,
+          action: "POST /api/auth/register-v2",
+          userEmail: normalizedEmail,
           statusCode: response.status,
           errorMessage: data.message ?? "Error en creación de cuenta",
         });
@@ -279,9 +278,13 @@ export default function SpecialistSignUpWizard() {
         return;
       }
 
+      clearClientUserSessionState();
+      if (typeof window !== "undefined") {
+        localStorage.setItem("luminus_user_email", normalizedEmail);
+      }
       trackPlatformRegistration("specialist");
-      goToStep(3); // Advance directly to PersonalData
-    } catch (err: any) {
+      goToStep(3);
+    } catch {
       setAuthMessage({ text: "No pudimos conectar con el servidor.", type: "error" });
     } finally {
       setLoading(false);
@@ -291,26 +294,89 @@ export default function SpecialistSignUpWizard() {
   };
 
   const handleGoogleSignUp = () => {
+    clearClientUserSessionState();
     const redirectUrl = "/unirme/especialista?step=personal";
     window.location.href = `/api/auth/cognito/start?provider=google&intent=signup&redirect=${encodeURIComponent(redirectUrl)}`;
   };
 
-  // Handle Personal Data Submission (Step 3) -> Saves to /api/onboarding/profile and advances directly to Step 4 (Step2Profile)
-  const handlePersonalDataNext = async () => {
+  const handleFacebookSignUp = async () => {
+    setAuthMessage({ text: "", type: "" });
+    setLoading(true);
     try {
-      await fetch("/api/onboarding/profile", {
+      const { accessToken } = await loginWithFacebook();
+      const res = await fetch("/api/auth/facebook", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          ...profileData,
-          isOnboarded: true,
-        }),
+        body: JSON.stringify({ accessToken }),
       });
-    } catch (err) {
-      console.error("Error saving personal data:", err);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || "Error al registrarse con Facebook.");
+      }
+
+      clearClientUserSessionState();
+      router.refresh();
+      if (data.isOnboarded) {
+        router.push("/especialistas/unirme");
+        return;
+      }
+      goToStep(3);
+    } catch (err: any) {
+      if (err?.message && !err.message.includes("cancelado")) {
+        setAuthMessage({ text: err.message || "No se pudo conectar con Facebook.", type: "error" });
+      }
+    } finally {
+      setLoading(false);
     }
-    // Advance to Step 4 (Perfil Profesional), skipping interests & payment
+  };
+
+  // Handle Personal Data Submission (Step 3) -> Saves to /api/profile and advances to Step 4 (Step2Profile)
+  const handlePersonalDataNext = async () => {
+    const cleanCity = (profileData.city || "").split(",")[0].trim();
+    const digitsOnly = (profileData.phone || "").replace(/\D/g, "");
+    const hasValidDial =
+      profileData.phoneCountry?.code !== "XX" && profileData.phoneCountry?.dial !== "+00";
+    const fullPhone = digitsOnly
+      ? hasValidDial
+        ? `${profileData.phoneCountry.dial} ${digitsOnly}`
+        : digitsOnly
+      : undefined;
+
+    let formattedBirthdate: string | undefined;
+    if (profileData.birthdateString) {
+      if (profileData.birthdateString.includes("/")) {
+        const parts = profileData.birthdateString
+          .split("/")
+          .map((p: string) => p.trim());
+        if (parts.length === 3) {
+          formattedBirthdate = `${parts[2]}-${parts[1].padStart(2, "0")}-${parts[0].padStart(2, "0")}`;
+        }
+      } else {
+        formattedBirthdate = profileData.birthdateString;
+      }
+    }
+
+    const res = await fetch("/api/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({
+        first_name: profileData.firstName?.trim() || undefined,
+        last_name: profileData.lastName?.trim() || undefined,
+        city: cleanCity || undefined,
+        country: profileData.country?.trim() || undefined,
+        phone_number: fullPhone,
+        avatarUrl: profileData.avatarUrl || undefined,
+        birthdate: formattedBirthdate,
+        isOnboarded: true,
+      }),
+    });
+
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      throw new Error(errBody.message || "Error al guardar tus datos.");
+    }
+
     goToStep(4);
   };
 
@@ -453,13 +519,47 @@ export default function SpecialistSignUpWizard() {
               />
             )}
 
-            {/* Paso 2: Credenciales (Email/Password o Google) */}
+            {/* Paso 2: Credenciales (Email/Password, Google o Facebook) */}
             {step === 2 && (
-              <div className="w-full max-w-[380px] mx-auto flex flex-col gap-4 animate-in fade-in duration-300 py-2">
-                <div className="flex flex-col text-center md:text-left">
-                  <h1 className="text-2xl font-bold font-jakarta text-slate-900">
+              <div className="w-full max-w-[380px] mx-auto flex flex-col animate-in fade-in duration-300 py-2">
+                <div className="flex flex-col text-center mb-6">
+                  <h1 className="text-display text-slate-900 m-0">
                     Crea tu cuenta
                   </h1>
+                </div>
+
+                {/* Social Sign Up Options */}
+                <div className="flex flex-col gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={handleGoogleSignUp}
+                    disabled={loading}
+                    className="gap-3"
+                  >
+                    <GoogleIcon />
+                    <span>Continuar con Google</span>
+                  </Button>
+
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={handleFacebookSignUp}
+                    disabled={loading}
+                    className="gap-3"
+                  >
+                    <svg className="w-4 h-4 shrink-0 fill-[#1877F2]" viewBox="0 0 24 24">
+                      <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+                    </svg>
+                    <span>Continuar con Facebook</span>
+                  </Button>
+                </div>
+
+                {/* Separator */}
+                <div className="flex items-center gap-3 w-full my-3">
+                  <div className="h-px bg-slate-200 flex-1" />
+                  <span className="text-meta text-slate-400 select-none">o</span>
+                  <div className="h-px bg-slate-200 flex-1" />
                 </div>
 
                 <form
@@ -467,75 +567,90 @@ export default function SpecialistSignUpWizard() {
                     e.preventDefault();
                     handleCredentialsSignUp();
                   }}
-                  className="flex flex-col w-full gap-3.5 mt-1"
+                  className="flex flex-col w-full gap-3"
                 >
                   <InputField
                     type="email"
+                    required
                     placeholder="Correo electrónico"
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value);
+                      setExistingAccountEmail(null);
                       if (authMessage.type === "error") setAuthMessage({ text: "", type: "" });
                     }}
-
-
                   />
 
-                  <InputField
-                    type="password"
-                    placeholder="Contraseña"
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      if (authMessage.type === "error") setAuthMessage({ text: "", type: "" });
-                    }}
-                    showPassword={showPassword}
-                    onTogglePassword={() => setShowPassword(!showPassword)}
+                  <div className="flex flex-col gap-2">
+                    <InputField
+                      type="password"
+                      required
+                      placeholder="Contraseña (mínimo 8 caracteres)"
+                      value={password}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        if (authMessage.type === "error") setAuthMessage({ text: "", type: "" });
+                      }}
+                      showPassword={showPassword}
+                      onTogglePassword={() => setShowPassword(!showPassword)}
+                    />
 
-
-                  />
-
-                  {/* Password Checklist - Ultra Compact */}
-                  <div className="flex flex-col gap-0.5 px-0.5 my-0.5">
-                    <div className="flex items-center gap-1.5 h-4">
-                      <span className={`text-[10px] ${password.length >= 8 ? "text-green-600 font-bold" : "text-slate-400"}`}>
-                        {password.length >= 8 ? "✓" : "•"}
-                      </span>
-                      <span className={`text-[11px] tracking-tight ${password.length >= 8 ? "text-green-700 font-medium" : "text-slate-500"}`}>
-                        Mínimo 8 caracteres
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5 h-4">
-                      <span className={`text-[10px] ${/[A-Z]/.test(password) && /[a-z]/.test(password) ? "text-green-600 font-bold" : "text-slate-400"}`}>
-                        {/[A-Z]/.test(password) && /[a-z]/.test(password) ? "✓" : "•"}
-                      </span>
-                      <span className={`text-[11px] tracking-tight ${/[A-Z]/.test(password) && /[a-z]/.test(password) ? "text-green-700 font-medium" : "text-slate-500"}`}>
-                        Mayúsculas y minúsculas
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5 h-4">
-                      <span className={`text-[10px] ${/\d/.test(password) && /[^A-Za-z0-9áéíóúÁÉÍÓÚñÑüÜ\s]/.test(password) ? "text-green-600 font-bold" : "text-slate-400"}`}>
-                        {/\d/.test(password) && /[^A-Za-z0-9áéíóúÁÉÍÓÚñÑüÜ\s]/.test(password) ? "✓" : "•"}
-                      </span>
-                      <span className={`text-[11px] tracking-tight ${/\d/.test(password) && /[^A-Za-z0-9áéíóúÁÉÍÓÚñÑüÜ\s]/.test(password) ? "text-green-700 font-medium" : "text-slate-500"}`}>
-                        Al menos un número y un símbolo
-                      </span>
-                    </div>
+                    {password.length > 0 && (
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-meta">
+                        <span className={`flex items-center gap-1.5 ${hasMinLength ? "text-emerald-600 font-medium" : "text-slate-400"}`}>
+                          {hasMinLength ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" strokeWidth={2.5} />
+                          ) : (
+                            <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0 ml-1" />
+                          )}
+                          8+ caracteres
+                        </span>
+                        <span className={`flex items-center gap-1.5 ${hasLetter ? "text-emerald-600 font-medium" : "text-slate-400"}`}>
+                          {hasLetter ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" strokeWidth={2.5} />
+                          ) : (
+                            <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0 ml-1" />
+                          )}
+                          Una letra
+                        </span>
+                        <span className={`flex items-center gap-1.5 ${hasNumber ? "text-emerald-600 font-medium" : "text-slate-400"}`}>
+                          {hasNumber ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" strokeWidth={2.5} />
+                          ) : (
+                            <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0 ml-1" />
+                          )}
+                          Un número
+                        </span>
+                      </div>
+                    )}
                   </div>
 
-                  <InputField
-                    type="password"
-                    placeholder="Repetir contraseña"
-                    value={repeatPassword}
-                    onChange={(e) => {
-                      setRepeatPassword(e.target.value);
-                      if (authMessage.type === "error") setAuthMessage({ text: "", type: "" });
-                    }}
-                    showPassword={showPassword}
-                    onTogglePassword={() => setShowPassword(!showPassword)}
+                  {existingAccountEmail && (
+                    <div className="p-3 bg-rose-50 border border-rose-200/80 rounded-xl text-meta text-rose-600 flex flex-col gap-1">
+                      <span>Ya existe una cuenta con {existingAccountEmail}.</span>
+                      <Link
+                        href={`/iniciar-sesion?email=${encodeURIComponent(existingAccountEmail)}&redirect=/especialistas/unirme`}
+                        className="font-semibold text-rose-700 underline underline-offset-2 hover:text-rose-900"
+                      >
+                        Iniciar sesión y continuar como especialista
+                      </Link>
+                    </div>
+                  )}
 
+                  {authMessage.text && (
+                    <div className="p-3 bg-rose-50 border border-rose-200/80 rounded-xl text-meta text-rose-600">
+                      {authMessage.text}
+                    </div>
+                  )}
 
-                  />
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    disabled={loading || !turnstileToken}
+                    className="w-full"
+                  >
+                    {loading ? "Creando cuenta..." : "Crear mi cuenta"}
+                  </Button>
 
                   <TurnstileWidget
                     ref={turnstileRef}
@@ -543,61 +658,20 @@ export default function SpecialistSignUpWizard() {
                     onError={() => setTurnstileToken(null)}
                     onExpire={() => setTurnstileToken(null)}
                   />
-
-                  {existingAccountEmail && (
-                    <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-left my-2 space-y-2">
-                      <div className="text-amber-950 font-bold text-sm">¡Hola de nuevo!</div>
-                      <p className="text-xs text-amber-900 leading-relaxed font-medium">
-                        Ya tienes una cuenta registrada con <strong>{existingAccountEmail}</strong>.
-                      </p>
-                      <Link
-                        href={`/iniciar-sesion?email=${encodeURIComponent(existingAccountEmail)}&redirect=/especialistas/unirme`}
-                        className="inline-flex items-center justify-center w-full py-2.5 px-4 bg-black hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition cursor-pointer"
-                      >
-                        Iniciar sesión
-                      </Link>
-                    </div>
-                  )}
-
-                  {authMessage.text && (
-                    <p className={`text-xs font-bold ${authMessage.type === "error" ? "text-red-500" : "text-green-600"}`}>
-                      {authMessage.text}
-                    </p>
-                  )}
-
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    disabled={loading}
-                    className="w-full mt-2"
-                  >
-                    {loading ? "Creando cuenta..." : "Continuar"}
-                  </Button>
                 </form>
 
-                {/* Google Sign Up Button */}
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={handleGoogleSignUp}
-                  className="w-full flex items-center justify-center gap-2 mt-2"
-                >
-                  <GoogleIcon />
-                  <span>Registrarse con Google</span>
-                </Button>
-
                 {/* Existing user note */}
-                <p className="text-[13px] md:text-[14px] text-slate-600 text-center leading-relaxed mt-2 px-1">
-                  Si ya te registraste antes en LUMINUS, debes sumarte a la red de especialistas con tu cuenta{" "}
+                <p className="text-meta text-slate-500 text-center leading-relaxed mt-4 px-1">
+                  ¿Ya tienes una cuenta en LUMINUS?{" "}
                   <Link
                     href="/especialistas/unirme"
                     className="underline font-semibold text-slate-900 hover:text-black"
                   >
-                    usando este link
-                  </Link>.
+                    Ingresa aquí
+                  </Link>
                 </p>
 
-                {/* Back button at the very bottom */}
+                {/* Back button */}
                 <div className="flex items-center justify-start w-full mt-3 pt-2">
                   <Button
                     type="button"
@@ -745,16 +819,7 @@ export default function SpecialistSignUpWizard() {
         </div>
       </div>
 
-      {/* Modal de verificación por código si aplica */}
-      <VerificationModal
-        isOpen={verifyModalOpen}
-        email={verifyEmail}
-        onClose={() => setVerifyModalOpen(false)}
-        onSuccess={() => {
-          setVerifyModalOpen(false);
-          goToStep(3); // Go to PersonalData
-        }}
-      />
+      {/* 3. Modal de éxito */}
     </div>
   );
 }

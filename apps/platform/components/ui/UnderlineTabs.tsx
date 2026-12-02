@@ -26,7 +26,11 @@ export function UnderlineTabs<T extends string = string>({
   return (
     <div
       role="tablist"
-      className={`grid grid-cols-2 md:flex md:items-center md:gap-8 border-b border-slate-200/90 ${className}`}
+      className={`${
+        tabs.length === 1
+          ? "flex items-center"
+          : "grid grid-cols-2 md:flex md:items-center md:gap-8"
+      } border-b border-slate-200/90 ${className}`}
     >
       {tabs.map((tab) => {
         const isActive = tab.id === activeTab;

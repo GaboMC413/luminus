@@ -313,7 +313,7 @@ export function Step2Profile({
               setTitle(e.target.value);
               if (errorField === "title") setErrorField(null);
             }}
-            placeholder="Título profesional (ej. Psicólogo, Terapeuta)"
+            placeholder="Título profesional"
             error={errorField === "title" ? "Ingresa tu título profesional" : undefined}
           />
         </div>
@@ -365,7 +365,7 @@ export function Step2Profile({
         {/* 7. Resume Attachment */}
         <div className="mt-1">
           <FileUploadField
-            label="Currículum Vitae (Opcional)"
+            label="Currículum Vitae"
             helperText="Formato PDF o Word, máx. 10MB"
             file={resumeFile}
             onFileSelect={(file) => {

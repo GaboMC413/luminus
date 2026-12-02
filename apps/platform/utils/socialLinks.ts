@@ -100,12 +100,55 @@ export function normalizeWebsiteUrl(value: string): string | null {
   return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
+export function normalizeFacebookInput(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed || /\s/.test(trimmed)) return null;
+
+  if (!trimmed.includes("/") && !trimmed.includes(".") && !trimmed.includes(":")) {
+    const handle = trimmed.replace(/^@/, "");
+    return /^[a-zA-Z0-9.]{3,100}$/.test(handle) ? `https://www.facebook.com/${handle}` : null;
+  }
+
+  return normalizeWebsiteUrl(trimmed);
+}
+
+export function normalizeYoutubeInput(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed || /\s/.test(trimmed)) return null;
+
+  if (!trimmed.includes("/") && !trimmed.includes(".") && !trimmed.includes(":")) {
+    const handle = trimmed.replace(/^@/, "");
+    return /^[a-zA-Z0-9._-]{2,100}$/.test(handle) ? `https://www.youtube.com/@${handle}` : null;
+  }
+
+  return normalizeWebsiteUrl(trimmed);
+}
+
+export function normalizeXInput(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed || /\s/.test(trimmed)) return null;
+
+  if (!trimmed.includes("/") && !trimmed.includes(".") && !trimmed.includes(":")) {
+    const handle = trimmed.replace(/^@/, "");
+    return /^[a-zA-Z0-9_]{1,15}$/.test(handle) ? `https://x.com/${handle}` : null;
+  }
+
+  return normalizeWebsiteUrl(trimmed);
+}
+
 export function normalizeSocialLinkByPlatform(platform: string, value: string): string | null {
   switch (platform.trim().toLowerCase()) {
     case "instagram":
       return normalizeInstagramInput(value);
     case "linkedin":
       return normalizeLinkedinInput(value);
+    case "facebook":
+      return normalizeFacebookInput(value);
+    case "youtube":
+      return normalizeYoutubeInput(value);
+    case "x":
+    case "twitter":
+      return normalizeXInput(value);
     default:
       return normalizeWebsiteUrl(value);
   }

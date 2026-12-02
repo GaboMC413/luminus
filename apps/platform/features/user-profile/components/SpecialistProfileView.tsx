@@ -234,6 +234,16 @@ export function SpecialistProfileView({
 
   const hasBio = Boolean(specialist?.bio?.trim());
   const hasInstitution = Boolean(specialist?.institution?.trim());
+
+  const hasPersonalBio = Boolean(profile?.bio?.trim());
+  const hasPersonalPrompts = Array.isArray(profile?.prompts) && profile.prompts.length > 0;
+  const hasPersonalInterests = Boolean(
+    (Array.isArray(profile?.interests) && profile.interests.length > 0) ||
+      profile?.other_interests?.trim()
+  );
+  const showPersonalTab =
+    !isPublic || hasPersonalBio || hasPersonalPrompts || hasPersonalInterests;
+  const activeMainTab = showPersonalTab ? mainTab : "profesional";
   const socialLinks = [
     specialist?.instagramUrl && {
       key: "instagram",
@@ -292,7 +302,7 @@ export function SpecialistProfileView({
       <ProfileHeroHeader
         profile={profile}
         isSpecialist={true}
-        activeTab={mainTab}
+        activeTab={activeMainTab}
         onTabChange={setMainTab}
         onConnect={onConnect}
         onFollow={onFollow}
@@ -322,17 +332,21 @@ export function SpecialistProfileView({
         )}
 
         <UnderlineTabs
-          tabs={[
-            { id: "profesional", label: "Perfil Profesional" },
-            { id: "personal", label: "Perfil Personal" },
-          ]}
-          activeTab={mainTab}
+          tabs={
+            showPersonalTab
+              ? [
+                  { id: "profesional", label: "Perfil Profesional" },
+                  { id: "personal", label: "Perfil Personal" },
+                ]
+              : [{ id: "profesional", label: "Perfil Profesional" }]
+          }
+          activeTab={activeMainTab}
           onChange={(tab) => setMainTab(tab as "profesional" | "personal")}
           className="mt-6"
         />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-5 lg:gap-6 mt-4 sm:mt-5 items-start">
-          {mainTab === "profesional" ? (
+          {activeMainTab === "profesional" ? (
             <>
               {/* MAIN COLUMN (lg:col-span-8) */}
               <div className="lg:col-span-8 flex flex-col gap-3.5 sm:gap-5">
