@@ -6,30 +6,30 @@ import { Button } from "@/components/ui/Button";
 import { InputField } from "@/components/ui/InputField";
 import { SelectInput } from "@/components/ui/SelectInput";
 import { SocialLink } from "../../types";
-import { isValidUrl } from "@/utils/socialLinks";
+import { isValidUrl, normalizeSocialLinkByPlatform } from "@/utils/socialLinks";
 
 const ALL_PLATFORMS = ["Instagram", "LinkedIn", "YouTube", "Facebook", "X", "Website"];
 
 export { isValidUrl };
 
 const getSocialPlaceholder = (platform: string): string => {
-  if (!platform) return "https://...";
+  if (!platform) return "Enlace del perfil";
   switch (platform.toLowerCase()) {
     case "youtube":
-      return "https://www.youtube.com/...";
+      return "Usuario o enlace de YouTube";
     case "instagram":
-      return "@tuusuario o https://instagram.com/...";
+      return "Usuario o enlace de Instagram";
     case "facebook":
-      return "https://www.facebook.com/...";
+      return "Usuario o enlace de Facebook";
     case "linkedin":
-      return "tuperfil o https://linkedin.com/in/...";
+      return "Usuario o enlace de LinkedIn";
     case "x":
     case "twitter":
-      return "https://x.com/...";
+      return "Usuario o enlace de X";
     case "website":
-      return "https://...";
+      return "Sitio web";
     default:
-      return "https://...";
+      return "Enlace del perfil";
   }
 };
 
@@ -50,9 +50,26 @@ export function SocialLinksEditor({
 }: SocialLinksEditorProps) {
   const handleLinkChange = (index: number, field: keyof SocialLink, value: string) => {
     const updated = [...links];
-    updated[index] = { ...updated[index], [field]: value };
+    const nextItem = { ...updated[index], [field]: value };
+    if (field === "platform" && nextItem.url.trim()) {
+      const normalized = normalizeSocialLinkByPlatform(value, nextItem.url);
+      if (normalized) nextItem.url = normalized;
+    }
+    updated[index] = nextItem;
     onChange(updated);
     if (onClearError) onClearError();
+  };
+
+  const handleUrlBlur = (index: number) => {
+    const current = links[index];
+    const rawUrl = current?.url?.trim();
+    if (!rawUrl || !current?.platform) return;
+    const normalized = normalizeSocialLinkByPlatform(current.platform, rawUrl);
+    if (normalized && normalized !== current.url) {
+      const updated = [...links];
+      updated[index] = { ...current, url: normalized };
+      onChange(updated);
+    }
   };
 
   const handleAdd = () => {
@@ -68,13 +85,16 @@ export function SocialLinksEditor({
     <div className={`flex flex-col gap-3 ${className}`}>
       <div className="flex items-center justify-between">
         <label className="text-xs font-semibold text-slate-700 font-jakarta leading-none select-none">
-          Redes profesionales <span className="text-[11px] font-normal text-slate-400 font-sans ml-1">(Opcional)</span>
+          Redes profesionales
         </label>
       </div>
 
       <div className="flex flex-col gap-2.5">
         {links.map((link, idx) => {
           const isError = errorField === `socialLink_${idx}`;
+          const supportsHandle = ["instagram", "linkedin", "facebook", "youtube", "x", "twitter"].includes(
+            link.platform.toLowerCase()
+          );
           return (
             <div key={idx} className="flex items-start gap-2 animate-in fade-in duration-150">
               <div className="w-36 sm:w-40 shrink-0">
@@ -89,20 +109,16 @@ export function SocialLinksEditor({
               <div className="flex-1">
                 <InputField
                   id={`social-input-${idx}`}
-                  type={
-                    link.platform.toLowerCase() === "instagram" ||
-                    link.platform.toLowerCase() === "linkedin"
-                      ? "text"
-                      : "url"
-                  }
+                  type={supportsHandle ? "text" : "url"}
                   value={link.url}
                   onChange={(e) => handleLinkChange(idx, "url", e.target.value)}
+                  onBlur={() => handleUrlBlur(idx)}
                   placeholder={getSocialPlaceholder(link.platform)}
                   error={
                     isError
-                      ? link.platform.toLowerCase() === "instagram"
-                        ? "Ingresa un usuario válido (ej. @tuusuario) o URL de Instagram"
-                        : "Ingresa una URL válida (ej. https://...)"
+                      ? supportsHandle
+                        ? "Ingresa un usuario o enlace válido"
+                        : "Ingresa una URL válida"
                       : undefined
                   }
                 />

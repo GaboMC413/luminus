@@ -32,7 +32,7 @@ export const InputField = React.forwardRef<HTMLInputElement, InputFieldProps>(({
   const defaultStyles = variant === 'bordered'
     ? `w-full h-11 px-3.5 bg-white border ${
         error ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500' : 'border-slate-200 focus:border-slate-400 focus:ring-1 focus:ring-slate-400/20'
-      } rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none transition-colors font-sans text-xs sm:text-sm disabled:bg-slate-50 disabled:border-slate-200/90 disabled:text-slate-600 disabled:cursor-default`
+      } rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none transition-colors font-sans text-xs sm:text-sm disabled:bg-slate-50 disabled:border-slate-200/90 disabled:text-slate-600 disabled:cursor-default [&:-webkit-autofill]:shadow-[inset_0_0_0_1000px_#ffffff] [&:-webkit-autofill]:[-webkit-text-fill-color:#0f172a]`
     : 'w-full h-11 border-b border-input-border text-base text-primary placeholder:text-placeholder focus:outline-none focus:border-primary transition-colors bg-transparent';
 
   const alignmentClasses = {

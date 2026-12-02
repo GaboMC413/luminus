@@ -1,103 +1,98 @@
 "use client";
 
-import React, { useState, useRef } from 'react';
-import { PhotoEditor } from '@/components/ui/PhotoEditor';
-import { InputField } from '@/components/ui/InputField';
-import { LocationInput } from '@/components/ui/LocationInput';
-import { SelectInput } from '@/components/ui/SelectInput';
-import { Button } from '@/components/ui/Button';
-import { PhoneInput } from '@/components/ui/PhoneInput';
-import { COUNTRIES as ALL_COUNTRIES } from '@/utils/countries';
-import { AsYouType, CountryCode, parsePhoneNumberFromString } from 'libphonenumber-js';
+import React, { useState, useRef } from "react";
+import { PhotoEditor } from "@/components/ui/PhotoEditor";
+import { InputField } from "@/components/ui/InputField";
+import { LocationInput } from "@/components/ui/LocationInput";
+import { SelectInput } from "@/components/ui/SelectInput";
+import { Button } from "@/components/ui/Button";
+import { PhoneInput } from "@/components/ui/PhoneInput";
+import { COUNTRIES as ALL_COUNTRIES } from "@/utils/countries";
+import { StepHeader } from "@/features/especialistas/onboarding/components/molecules/StepHeader";
+import { uploadAvatar } from "@/lib/uploadAvatar";
+import { trackRegistrationError } from "@/lib/registrationAuditTracker";
 
-const capitalizeName = (value: string) => {
-  return value
-    .split(' ')
-    .map(word => {
-      if (!word) return '';
-      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
-    })
-    .join(' ');
-};
-import { uploadAvatar } from '@/lib/uploadAvatar';
-import { trackRegistrationError } from '@/lib/registrationAuditTracker';
-
-const NEUTRAL_COUNTRY = { code: 'XX', dial: '+00', name: 'Seleccionar país', priority: false };
+const capitalizeName = (value: string) =>
+  value
+    .split(" ")
+    .map((word) => (word ? word.charAt(0).toUpperCase() + word.slice(1).toLowerCase() : ""))
+    .join(" ");
 
 const COUNTRY_SYNONYMS: Record<string, string> = {
-  'spain': 'españa',
-  'united states': 'estados unidos',
-  'usa': 'estados unidos',
-  'us': 'estados unidos',
-  'brazil': 'brasil',
-  'mexico': 'méxico',
-  'peru': 'perú',
-  'panama': 'panamá',
+  spain: "españa",
+  "united states": "estados unidos",
+  usa: "estados unidos",
+  us: "estados unidos",
+  brazil: "brasil",
+  mexico: "méxico",
+  peru: "perú",
+  panama: "panamá",
 };
 
 const MONTHS = [
-  { label: 'Enero', value: '01' },
-  { label: 'Febrero', value: '02' },
-  { label: 'Marzo', value: '03' },
-  { label: 'Abril', value: '04' },
-  { label: 'Mayo', value: '05' },
-  { label: 'Junio', value: '06' },
-  { label: 'Julio', value: '07' },
-  { label: 'Agosto', value: '08' },
-  { label: 'Septiembre', value: '09' },
-  { label: 'Octubre', value: '10' },
-  { label: 'Noviembre', value: '11' },
-  { label: 'Diciembre', value: '12' },
+  { label: "Enero", value: "01" },
+  { label: "Febrero", value: "02" },
+  { label: "Marzo", value: "03" },
+  { label: "Abril", value: "04" },
+  { label: "Mayo", value: "05" },
+  { label: "Junio", value: "06" },
+  { label: "Julio", value: "07" },
+  { label: "Agosto", value: "08" },
+  { label: "Septiembre", value: "09" },
+  { label: "Octubre", value: "10" },
+  { label: "Noviembre", value: "11" },
+  { label: "Diciembre", value: "12" },
 ];
 
 const DAYS = Array.from({ length: 31 }, (_, i) => {
-  const d = (i + 1).toString().padStart(2, '0');
+  const d = (i + 1).toString().padStart(2, "0");
   return { label: d, value: d };
 });
 
 const currentYearNum = new Date().getFullYear();
-const YEARS = Array.from({ length: currentYearNum - 1900 + 1 }, (_, i) => {
+const YEARS = Array.from({ length: currentYearNum - 1920 + 1 }, (_, i) => {
   const y = (currentYearNum - i).toString();
   return { label: y, value: y };
 });
 
-const validateBirthdate = (val: string): 'valid' | 'invalid' | 'underage' => {
-  const clean = val.replace(/\s+/g, '');
-  const parts = clean.split('/').map(p => parseInt(p.trim())).filter(p => !isNaN(p));
-  if (parts.length !== 3) return 'invalid';
+function validateBirthdate(val: string): "valid" | "invalid" | "underage" {
+  const clean = val.replace(/\s+/g, "");
+  const parts = clean
+    .split("/")
+    .map((p) => parseInt(p.trim(), 10))
+    .filter((p) => !isNaN(p));
+  if (parts.length !== 3) return "invalid";
 
   const [day, month, year] = parts;
-  if (month < 1 || month > 12) return 'invalid';
-  if (day < 1 || day > 31) return 'invalid';
+  if (month < 1 || month > 12 || day < 1 || day > 31) return "invalid";
 
   const daysInMonth = new Date(year, month, 0).getDate();
-  if (day > daysInMonth) return 'invalid';
+  if (day > daysInMonth) return "invalid";
 
   const currentYear = new Date().getFullYear();
-  if (year < 1900 || year > currentYear) return 'invalid';
+  if (year < 1920 || year > currentYear) return "invalid";
 
   const today = new Date();
   let age = today.getFullYear() - year;
-  const monthDiff = (today.getMonth() + 1) - month;
+  const monthDiff = today.getMonth() + 1 - month;
   if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < day)) {
     age--;
   }
-  if (age < 18) return 'underage';
+  if (age < 18) return "underage";
 
-  return 'valid';
-};
+  return "valid";
+}
 
 export function PersonalData({
   onNext,
   data,
-  onUpdate
+  onUpdate,
 }: {
-  onNext?: () => void;
+  onNext?: () => void | Promise<void>;
   data: any;
   onUpdate: (data: any) => void;
 }) {
   const {
-    gender,
     phoneCountry,
     firstName,
     lastName,
@@ -105,10 +100,9 @@ export function PersonalData({
     country,
     phone,
     birthdateString,
-    avatarUrl
+    avatarUrl,
   } = data;
 
-  const setGender = (val: string) => onUpdate({ gender: val });
   const setPhoneCountry = (val: any) => onUpdate({ phoneCountry: val });
   const setFirstName = (val: string) => onUpdate({ firstName: val });
   const setLastName = (val: string) => onUpdate({ lastName: val });
@@ -117,22 +111,19 @@ export function PersonalData({
   const setPhone = (val: string) => onUpdate({ phone: val });
   const setBirthdateString = (val: string) => onUpdate({ birthdateString: val });
   const setAvatarUrl = (val: string | null) => onUpdate({ avatarUrl: val });
-  const [isSaving, setIsSaving] = useState(false);
-  const [errorField, setErrorField] = useState<string | null>(null);
 
+  const [isSaving, setIsSaving] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [isCropping, setIsCropping] = useState(false);
   const [tempImage, setTempImage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Split birthdate states
   const [birthDay, setBirthDay] = useState("");
   const [birthMonth, setBirthMonth] = useState("");
   const [birthYear, setBirthYear] = useState("");
 
-
-
-  // Initialize birthdate splits from parent state on mount or when updated via autofill
   React.useEffect(() => {
     if (birthdateString) {
       if (birthdateString.includes(" / ")) {
@@ -160,26 +151,15 @@ export function PersonalData({
     }
   }, [birthdateString]);
 
-  // Clear photo warning error declaratively when a photo has been uploaded
-  React.useEffect(() => {
-    if (avatarUrl && errorField === 'photo') {
-      setErrorField(null);
-    }
-  }, [avatarUrl, errorField]);
-
   const updateParentBirthdate = (day: string, month: string, year: string) => {
-    let formatted = "";
-    if (day || month || year) {
-      formatted = `${day} / ${month} / ${year}`;
-    }
-    setBirthdateString(formatted);
+    setBirthdateString(day || month || year ? `${day} / ${month} / ${year}` : "");
   };
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       const file = e.target.files[0];
       const reader = new FileReader();
-      reader.addEventListener('load', () => {
+      reader.addEventListener("load", () => {
         setTempImage(reader.result as string);
         setIsCropping(true);
       });
@@ -195,306 +175,305 @@ export function PersonalData({
   const handleCropSave = async (croppedImage: Blob) => {
     try {
       setUploading(true);
+      setUploadProgress(10);
       setIsCropping(false);
 
-      const { publicUrl } = await uploadAvatar(croppedImage);
+      const { publicUrl } = await uploadAvatar(croppedImage, (percent) => {
+        setUploadProgress(percent);
+      });
       setAvatarUrl(publicUrl);
-      if (errorField === 'photo') setErrorField(null);
       setTempImage(null);
     } catch (error: any) {
-      console.error('Error processing image:', error);
+      console.error("Error processing image:", error);
       trackRegistrationError({
-        step: "Paso 2 - Datos Personales (Foto de Perfil)",
+        step: "Paso 3 - Datos Personales (Foto de Perfil)",
         action: "AVATAR_UPLOAD_FAIL",
         userName: `${firstName} ${lastName}`.trim(),
         errorMessage: error?.message || "No pudimos subir tu foto de perfil.",
       });
-      alert('No pudimos subir tu foto. Intenta nuevamente.');
+      setErrorMessage("No pudimos subir tu foto. Intenta nuevamente.");
     } finally {
       setUploading(false);
+      setUploadProgress(0);
     }
   };
 
-  const handleContinue = async () => {
-    setErrorField(null);
+  const handleRemovePhoto = () => {
+    setAvatarUrl(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
 
-    // Pad single digits and expand years
-    const paddedDay = birthDay.length === 1 ? '0' + birthDay : birthDay;
-    const paddedMonth = birthMonth.length === 1 ? '0' + birthMonth : birthMonth;
-    let fullYear = birthYear;
-    if (birthYear.length === 2) {
-      const yr = parseInt(birthYear);
-      fullYear = (yr > 26 ? '19' : '20') + birthYear;
+  const handleContinue = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+
+    if (!firstName?.trim()) {
+      setErrorMessage("Por favor ingresa tu nombre.");
+      return;
+    }
+    if (!lastName?.trim()) {
+      setErrorMessage("Por favor ingresa tu apellido.");
+      return;
+    }
+    const cleanCity = (city || "").split(",")[0].trim();
+    if (!cleanCity) {
+      setErrorMessage("Por favor ingresa tu ciudad.");
+      return;
     }
 
-    const finalBirthdate = (birthDay || birthMonth || birthYear) ? `${paddedDay} / ${paddedMonth} / ${fullYear}` : "";
-
-    if (!firstName) { setErrorField('firstName'); return; }
-    if (!lastName) { setErrorField('lastName'); return; }
-    if (!gender) { setErrorField('gender'); return; }
-    if (!finalBirthdate) { setErrorField('birthdate'); return; }
+    const paddedDay = birthDay.length === 1 ? "0" + birthDay : birthDay;
+    const paddedMonth = birthMonth.length === 1 ? "0" + birthMonth : birthMonth;
+    const finalBirthdate =
+      birthDay && birthMonth && birthYear ? `${paddedDay} / ${paddedMonth} / ${birthYear}` : "";
+    if (!finalBirthdate) {
+      setErrorMessage("Por favor ingresa tu fecha de nacimiento.");
+      return;
+    }
     const birthStatus = validateBirthdate(finalBirthdate);
-    if (birthStatus === 'invalid') { setErrorField('birthdate'); return; }
-    if (birthStatus === 'underage') { setErrorField('underage'); return; }
-    if (!city || !city.trim()) { setErrorField('city'); return; }
-    if (!phone) { setErrorField('phone'); return; }
-
-    const finalCountry = country || phoneCountry?.name || "Argentina";
+    if (birthStatus === "invalid") {
+      setErrorMessage("Por favor ingresa una fecha de nacimiento válida.");
+      return;
+    }
+    if (birthStatus === "underage") {
+      setErrorMessage("Debes ser mayor de 18 años para registrarte en LUMINUS.");
+      return;
+    }
 
     setIsSaving(true);
-
-    // Simulate frontend local saving
-    setTimeout(() => {
+    try {
+      await onNext?.();
+    } catch (err: any) {
+      setErrorMessage(err?.message || "No pudimos guardar tus datos. Intenta nuevamente.");
+    } finally {
       setIsSaving(false);
-
-      // Save data locally
-      localStorage.setItem("luminus_profile_firstName", firstName);
-      localStorage.setItem("luminus_profile_lastName", lastName);
-      localStorage.setItem("luminus_profile_city", city.trim());
-      localStorage.setItem("luminus_profile_country", finalCountry);
-      let finalPhoneToSave = `${phoneCountry.dial} ${phone}`;
-      try {
-        const parsed = parsePhoneNumberFromString(phone, phoneCountry.code as CountryCode);
-        if (parsed) {
-          finalPhoneToSave = parsed.formatInternational();
-        }
-      } catch (err) {
-        console.error('Error formatting phone for storage:', err);
-      }
-      localStorage.setItem("luminus_profile_phone", finalPhoneToSave);
-      localStorage.setItem("luminus_profile_gender", gender);
-      localStorage.setItem("luminus_profile_birthdate", `${fullYear}-${paddedMonth}-${paddedDay}`);
-      localStorage.setItem("luminus_profile_avatar", avatarUrl || "");
-
-      if (onNext) onNext();
-    }, 800);
+    }
   };
 
+  const initialLocation =
+    city && country ? `${city}, ${country}` : city || country || "";
+
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        handleContinue();
-      }}
-      className="w-full h-full flex flex-col justify-start items-start gap-8 animate-in fade-in duration-300"
-    >
+    <div className="w-full max-w-[420px] mx-auto flex flex-col gap-6 animate-in fade-in duration-300">
+      <StepHeader
+        title="Completa tu perfil"
+        subtitle="Necesitamos algunos datos básicos para crear tu cuenta."
+      />
 
-      {/* Title Section */}
-      <div className="w-full flex flex-col justify-start items-start gap-2">
-        <h1 className="text-page-title text-primary">Datos personales</h1>
-        <p className="text-body text-secondary">Necesitamos algunos datos básicos para crear tu cuenta.</p>
-      </div>
-
-      {/* Profile Photo Section */}
-      <div className="w-full flex flex-col justify-start items-start gap-2.5">
-        <div className="w-full inline-flex justify-start items-end gap-5">
-          <div className="w-32 h-32 bg-white rounded-2xl flex justify-center items-center overflow-hidden shrink-0 relative border border-slate-200">
+      <form onSubmit={handleContinue} className="flex flex-col gap-3.5">
+        {/* 1. Profile Photo Section */}
+        <div className="inline-flex items-end gap-4 pb-1">
+          <div className="w-24 h-24 bg-white rounded-2xl flex justify-center items-center overflow-hidden shrink-0 relative border border-slate-200">
             {avatarUrl ? (
-              <img
-                src={avatarUrl}
-                alt="Profile"
-                className="w-full h-full object-cover"
-              />
+              <img src={avatarUrl} alt="Profile" className="w-full h-full object-cover" />
             ) : (
-              <span className="material-symbols-outlined text-slate-200 select-none flex items-center justify-center" style={{ fontSize: '104px', width: '104px', height: '104px' }}>
-                person
-              </span>
+              <img
+                src="/empty-profile-picture.png"
+                alt="Avatar por defecto"
+                className="w-full h-full object-cover select-none"
+              />
             )}
-            {uploading && <div className="absolute inset-0 flex items-center justify-center text-slate-900 font-bold text-xs bg-white/40">...</div>}
+            {uploading && (
+              <div className="absolute inset-0 bg-white/90 backdrop-blur-[2px] flex flex-col items-center justify-center z-10">
+                <div className="relative w-11 h-11 flex items-center justify-center">
+                  <svg className="w-11 h-11 -rotate-90 transform" viewBox="0 0 44 44">
+                    <circle
+                      cx="22"
+                      cy="22"
+                      r="18"
+                      stroke="currentColor"
+                      strokeWidth="3.5"
+                      className="text-slate-200"
+                      fill="none"
+                    />
+                    <circle
+                      cx="22"
+                      cy="22"
+                      r="18"
+                      stroke="currentColor"
+                      strokeWidth="3.5"
+                      strokeDasharray={113.097}
+                      strokeDashoffset={113.097 - (113.097 * uploadProgress) / 100}
+                      strokeLinecap="round"
+                      className="text-slate-900 transition-all duration-150 ease-out"
+                      fill="none"
+                    />
+                  </svg>
+                  <span className="absolute text-meta font-bold text-slate-900">
+                    {uploadProgress}%
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
 
-          <input type="file" accept="image/png, image/jpeg, image/webp, .png, .jpg, .jpeg, .webp" className="hidden" ref={fileInputRef} onChange={handleFileChange} disabled={uploading} />
-
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => fileInputRef.current?.click()}
+          <input
+            type="file"
+            accept="image/png, image/jpeg, image/webp, .png, .jpg, .jpeg, .webp"
+            className="hidden"
+            ref={fileInputRef}
+            onChange={handleFileChange}
             disabled={uploading}
-            className="mb-2"
-          >
-            {uploading ? 'Cargando...' : 'Subir Foto'}
+          />
+
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="soft"
+              size="sm"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading}
+            >
+              {uploading
+                ? `Subiendo ${uploadProgress}%`
+                : avatarUrl
+                  ? "Cambiar foto"
+                  : "Subir foto"}
+            </Button>
+
+            {avatarUrl && !uploading && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleRemovePhoto}
+                className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+              >
+                Eliminar foto
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* 2. Names */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <InputField
+            type="text"
+            value={firstName || ""}
+            onChange={(e) => {
+              setFirstName(capitalizeName(e.target.value));
+              if (errorMessage) setErrorMessage(null);
+            }}
+            placeholder="Nombre"
+            autoComplete="given-name"
+          />
+
+          <InputField
+            type="text"
+            value={lastName || ""}
+            onChange={(e) => {
+              setLastName(capitalizeName(e.target.value));
+              if (errorMessage) setErrorMessage(null);
+            }}
+            placeholder="Apellido"
+            autoComplete="family-name"
+          />
+        </div>
+
+        {/* 3. Location */}
+        <LocationInput
+          defaultValue={initialLocation}
+          placeholder="Ciudad y País"
+          onSelect={({ city: selectedCity, country: selectedCountry, countryCode }) => {
+            const cleanCity = (selectedCity || "").split(",")[0].trim();
+            setCity(cleanCity);
+            if (selectedCountry) setCountry(selectedCountry);
+            if (errorMessage) setErrorMessage(null);
+
+            if (selectedCountry || countryCode) {
+              const normalizedCountry = (selectedCountry || "").toLowerCase().trim();
+              const mappedName = COUNTRY_SYNONYMS[normalizedCountry] || normalizedCountry;
+              const detected = ALL_COUNTRIES.find(
+                (c) =>
+                  (countryCode && c.code.toLowerCase() === countryCode.toLowerCase()) ||
+                  c.name.toLowerCase() === mappedName ||
+                  c.name.toLowerCase() === normalizedCountry
+              );
+              if (detected) {
+                setPhoneCountry(detected);
+              }
+            }
+          }}
+        />
+
+        {/* 4. Phone Number */}
+        <PhoneInput
+          value={phone || ""}
+          onChange={(newNumber) => {
+            setPhone(newNumber);
+            if (errorMessage) setErrorMessage(null);
+          }}
+          phoneCountry={
+            phoneCountry || {
+              code: "XX",
+              dial: "+00",
+              name: "Seleccionar país",
+              priority: false,
+            }
+          }
+          onCountryChange={(matched) => setPhoneCountry(matched)}
+        />
+
+        {/* 5. Birthdate */}
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between">
+            <span className="text-label text-slate-700">Fecha de nacimiento</span>
+            <span className="text-meta text-slate-400">Mayor de 18 años</span>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <SelectInput
+              placeholder="Día"
+              value={birthDay}
+              onSelect={(val) => {
+                setBirthDay(val);
+                updateParentBirthdate(val, birthMonth, birthYear);
+                if (errorMessage) setErrorMessage(null);
+              }}
+              options={DAYS}
+              searchable={true}
+            />
+
+            <SelectInput
+              placeholder="Mes"
+              value={birthMonth}
+              onSelect={(val) => {
+                setBirthMonth(val);
+                updateParentBirthdate(birthDay, val, birthYear);
+                if (errorMessage) setErrorMessage(null);
+              }}
+              options={MONTHS}
+              searchable={true}
+            />
+
+            <SelectInput
+              placeholder="Año"
+              value={birthYear}
+              onSelect={(val) => {
+                setBirthYear(val);
+                updateParentBirthdate(birthDay, birthMonth, val);
+                if (errorMessage) setErrorMessage(null);
+              }}
+              options={YEARS}
+              searchable={true}
+            />
+          </div>
+        </div>
+
+        {/* Error Message */}
+        {errorMessage && (
+          <div className="p-3 bg-rose-50 border border-rose-200/80 rounded-xl text-meta text-rose-600 text-center">
+            {errorMessage}
+          </div>
+        )}
+
+        {/* Primary Action */}
+        <div className="pt-2">
+          <Button type="submit" variant="primary" fullWidth disabled={isSaving || uploading}>
+            {isSaving ? "Guardando..." : "Continuar"}
           </Button>
         </div>
-      </div>
-
-      {/* Fields Container */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-5 w-full">
-
-        {/* Nombre */}
-        <div className="flex flex-col justify-start items-start gap-6">
-          <div className="w-full flex flex-col justify-start items-start gap-2">
-            <label className="text-label ml-1">Nombre</label>
-            <InputField
-              placeholder="Nombre"
-              value={firstName}
-              onChange={(e) => {
-                setFirstName(capitalizeName(e.target.value));
-                if (errorField === 'firstName') setErrorField(null);
-              }}
-              variant="bordered"
-              className={errorField === 'firstName' ? '!border-[#FF3D3D] !ring-1 !ring-[#FF3D3D]' : ''}
-              enterKeyHint="next"
-              autoComplete="given-name"
-            />
-            {errorField === 'firstName' && <p className="text-[#FF3D3D] text-[12px] font-bold">Campo requerido</p>}
-          </div>
-        </div>
-
-        {/* Apellido */}
-        <div className="flex flex-col justify-start items-start gap-6">
-          <div className="w-full flex flex-col justify-start items-start gap-2">
-            <label className="text-label ml-1">Apellido</label>
-            <InputField
-              placeholder="Apellido"
-              value={lastName}
-              onChange={(e) => {
-                setLastName(capitalizeName(e.target.value));
-                if (errorField === 'lastName') setErrorField(null);
-              }}
-              variant="bordered"
-              className={errorField === 'lastName' ? '!border-[#FF3D3D] !ring-1 !ring-[#FF3D3D]' : ''}
-              enterKeyHint="next"
-              autoComplete="family-name"
-            />
-            {errorField === 'lastName' && <p className="text-[#FF3D3D] text-[12px] font-bold">Campo requerido</p>}
-          </div>
-        </div>
-
-        {/* Género */}
-        <div className="flex flex-col justify-start items-start gap-6">
-          <div className="w-full flex flex-col justify-start items-start gap-2">
-            <SelectInput
-              label="Género"
-              value={gender}
-              options={['Mujer', 'Hombre', 'No binario', 'Prefiero no decirlo']}
-              onSelect={(val) => {
-                setGender(val);
-                if (errorField === 'gender') setErrorField(null);
-              }}
-              error={errorField === 'gender'}
-            />
-            {errorField === 'gender' && <p className="text-[#FF3D3D] text-[12px] font-bold">Selecciona género</p>}
-          </div>
-        </div>
-
-        {/* Fecha de Nacimiento */}
-        <div className="flex flex-col justify-start items-start gap-6">
-          <div className="w-full flex flex-col justify-start items-start gap-2">
-            <label className="text-label ml-1">Fecha de Nacimiento</label>
-            <div className="flex gap-3 items-center w-full">
-              <div className="flex-1 min-w-0">
-                <SelectInput
-                  value={birthDay}
-                  options={DAYS}
-                  onSelect={(val) => {
-                    setBirthDay(val);
-                    updateParentBirthdate(val, birthMonth, birthYear);
-                    if (errorField === 'birthdate' || errorField === 'underage') setErrorField(null);
-                  }}
-                  placeholder="Día"
-                  error={errorField === 'birthdate' || errorField === 'underage'}
-                />
-              </div>
-              <div className="flex-1 min-w-0">
-                <SelectInput
-                  value={birthMonth}
-                  options={MONTHS}
-                  onSelect={(val) => {
-                    setBirthMonth(val);
-                    updateParentBirthdate(birthDay, val, birthYear);
-                    if (errorField === 'birthdate' || errorField === 'underage') setErrorField(null);
-                  }}
-                  placeholder="Mes"
-                  error={errorField === 'birthdate' || errorField === 'underage'}
-                />
-              </div>
-              <div className="flex-1 min-w-0">
-                <SelectInput
-                  value={birthYear}
-                  options={YEARS}
-                  onSelect={(val) => {
-                    setBirthYear(val);
-                    updateParentBirthdate(birthDay, birthMonth, val);
-                    if (errorField === 'birthdate' || errorField === 'underage') setErrorField(null);
-                  }}
-                  placeholder="Año"
-                  error={errorField === 'birthdate' || errorField === 'underage'}
-                />
-              </div>
-            </div>
-            {errorField === 'birthdate' && <p className="text-[#FF3D3D] text-[12px] font-bold">Fecha inválida o incompleta</p>}
-            {errorField === 'underage' && <p className="text-[#FF3D3D] text-[12px] font-bold">Debes ser mayor de 18 años para registrarte</p>}
-          </div>
-        </div>
-
-        {/* Ciudad */}
-        <div className="flex flex-col justify-start items-start gap-6">
-          <div className="w-full flex flex-col justify-start items-start gap-2">
-            <LocationInput
-              label="Ciudad"
-              defaultValue={city}
-              onSelect={({ city, country, countryCode }) => {
-                setCity(city);
-                if (country) {
-                  setCountry(country);
-                }
-                if (errorField === 'city') setErrorField(null);
-
-                // Auto-detect phone country from city selection if country provided
-                if (country) {
-                  const normalizedCountry = country.toLowerCase().trim();
-                  const mappedName = COUNTRY_SYNONYMS[normalizedCountry] || normalizedCountry;
-
-                  const detected = ALL_COUNTRIES.find(c =>
-                    (countryCode && c.code.toLowerCase() === countryCode.toLowerCase()) ||
-                    c.name.toLowerCase() === mappedName ||
-                    c.name.toLowerCase() === normalizedCountry
-                  );
-                  if (detected) {
-                    setPhoneCountry(detected);
-                    if (phone) {
-                      const formatter = new AsYouType(detected.code as CountryCode);
-                      setPhone(formatter.input(phone));
-                    }
-                  }
-                }
-              }}
-              className={errorField === 'city' ? '[&_input]:!border-[#FF3D3D] [&_input]:!ring-1 [&_input]:!ring-[#FF3D3D]' : ''}
-            />
-            {errorField === 'city' && <p className="text-[#FF3D3D] text-[12px] font-bold">Ingresa tu ciudad</p>}
-          </div>
-        </div>
-
-        {/* Celular */}
-        <div className="flex flex-col justify-start items-start gap-6">
-          <div className="w-full flex flex-col justify-start items-start gap-2 relative">
-            <label className="text-label ml-1">Celular</label>
-            <PhoneInput
-              value={phone}
-              phoneCountry={phoneCountry || { code: 'XX', dial: '+00', name: 'Seleccionar país', priority: false }}
-              onCountryChange={(matched) => setPhoneCountry(matched)}
-              onChange={(newNumber) => {
-                setPhone(newNumber);
-                if (errorField === 'phone') setErrorField(null);
-              }}
-              error={errorField === 'phone'}
-            />
-            {errorField === 'phone' && <p className="text-[#FF3D3D] text-[12px] font-bold">Ingresa celular</p>}
-          </div>
-        </div>
-
-      </div>
-
-      <div className="w-full flex justify-end mt-4">
-        <Button
-          type="submit"
-          variant="primary"
-          className="w-full"
-          disabled={isSaving}
-        >
-          {isSaving ? 'Guardando...' : 'Continuar →'}
-        </Button>
-      </div>
+      </form>
 
       {isCropping && tempImage && (
         <PhotoEditor
@@ -503,6 +482,6 @@ export function PersonalData({
           onCancel={handleCropCancel}
         />
       )}
-    </form>
+    </div>
   );
 }
