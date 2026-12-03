@@ -11,10 +11,11 @@ import { SelectInput } from "@/components/ui/SelectInput";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { getCachedData, fetchWithCache } from "@/lib/clientCache";
+import { getCachedData, setCachedData, fetchWithCache } from "@/lib/clientCache";
 
 type Specialist = {
   id: string;
+  slug?: string | null;
   name: string;
   avatar: string;
   city: string;
@@ -29,13 +30,24 @@ type ApplicationStatus = {
   status: string | null;
 };
 
-export default function EspecialistasPage() {
+interface EspecialistasDirectoryClientProps {
+  initialSpecialists?: Specialist[];
+  initialApplication?: ApplicationStatus | null;
+}
+
+export default function EspecialistasPage({
+  initialSpecialists,
+  initialApplication,
+}: EspecialistasDirectoryClientProps) {
   const router = useRouter();
   const [specialists, setSpecialists] = useState<Specialist[]>(
-    () => getCachedData<Specialist[]>("/api/especialistas") ?? []
+    () => initialSpecialists ?? getCachedData<Specialist[]>("/api/especialistas") ?? []
   );
   const [application, setApplication] = useState<ApplicationStatus | null>(
-    () => getCachedData<ApplicationStatus>("/api/especialistas/application-status") ?? null
+    () =>
+      initialApplication ??
+      getCachedData<ApplicationStatus>("/api/especialistas/application-status") ??
+      null
   );
 
   const [searchInput, setSearchInput] = useState("");
@@ -58,11 +70,19 @@ export default function EspecialistasPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [showProgramModal, setShowProgramModal] = useState(false);
   const [loading, setLoading] = useState<boolean>(
-    () => !getCachedData<Specialist[]>("/api/especialistas")
+    () => !initialSpecialists && !getCachedData<Specialist[]>("/api/especialistas")
   );
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (initialSpecialists) {
+      setCachedData("/api/especialistas", initialSpecialists);
+      if (initialApplication) {
+        setCachedData("/api/especialistas/application-status", initialApplication);
+      }
+      return;
+    }
+
     Promise.all([
       fetchWithCache(
         "/api/especialistas",

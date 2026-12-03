@@ -1,7 +1,11 @@
+import * as React from "react";
 import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { withServerCache, invalidateServerCacheTag } from "@/lib/serverCache";
+
+const cache: <T extends (...args: any[]) => any>(fn: T) => T =
+  typeof (React as any).cache === "function" ? (React as any).cache : (fn) => fn;
 
 export const SESSION_COOKIE_NAME = "luminus_session";
 
@@ -170,7 +174,7 @@ export async function clearSessionCookie() {
   }
 }
 
-export async function getCurrentSession(): Promise<SessionPayload | null> {
+export const getCurrentSession = cache(async (): Promise<SessionPayload | null> => {
   const cookieStore = await cookies();
   const session = readSessionToken(cookieStore.get(SESSION_COOKIE_NAME)?.value);
   if (!session) return null;
@@ -211,7 +215,7 @@ export async function getCurrentSession(): Promise<SessionPayload | null> {
   } catch {
     return null;
   }
-}
+});
 
 export async function getCurrentActiveUser() {
   const session = await getCurrentSession();
@@ -223,25 +227,18 @@ export async function getCurrentActiveUser() {
   };
 }
 
-export async function assertOnboarded(redirectToPath?: string) {
-  const session = await getCurrentSession();
-  if (!session) {
-    const loginTarget = redirectToPath
-      ? `/iniciar-sesion?redirect=${encodeURIComponent(redirectToPath)}`
-      : "/iniciar-sesion";
-    redirect(loginTarget);
-  }
-
-  let isOnboarded = false;
-  try {
-    const checkResult = await withServerCache(
-      `onboarded-user:${session.userId}`,
+const checkOnboardedForUser = cache(
+  async (userId: string, fallbackEmail: string, fallbackRole: "USER" | "ADMIN") => {
+    return withServerCache(
+      `onboarded-user:${userId}`,
       async () => {
         const { prisma } = await import("@/lib/db");
         const user = await prisma.user.findUnique({
-          where: { id: session.userId },
+          where: { id: userId },
           select: {
             id: true,
+            email: true,
+            role: true,
             status: true,
             profile: { select: { isOnboarded: true } },
             specialistProfile: { select: { userId: true } },
@@ -250,7 +247,7 @@ export async function assertOnboarded(redirectToPath?: string) {
         });
 
         if (!user || user.status !== "active") {
-          return { active: false, onboarded: false };
+          return { active: false, onboarded: false, email: fallbackEmail, role: fallbackRole };
         }
 
         let onboarded = !!user.profile?.isOnboarded;
@@ -258,31 +255,63 @@ export async function assertOnboarded(redirectToPath?: string) {
         if (!onboarded) {
           if (user.specialistProfile || user.specialistPostulations.length > 0) {
             await prisma.userProfile.upsert({
-              where: { userId: session.userId },
-              create: { userId: session.userId, isOnboarded: true },
+              where: { userId },
+              create: { userId, isOnboarded: true },
               update: { isOnboarded: true },
             });
             onboarded = true;
           }
         }
 
-        return { active: true, onboarded };
+        return {
+          active: true,
+          onboarded,
+          email: user.email || fallbackEmail,
+          role: user.role as "USER" | "ADMIN",
+        };
       },
-      { ttlMs: 30_000, tags: [`user-session:${session.userId}`] }
+      { ttlMs: 30_000, tags: [`user-session:${userId}`] }
+    );
+  }
+);
+
+export async function assertOnboarded(redirectToPath?: string) {
+  const cookieStore = await cookies();
+  const rawSession = readSessionToken(cookieStore.get(SESSION_COOKIE_NAME)?.value);
+  if (!rawSession) {
+    const loginTarget = redirectToPath
+      ? `/iniciar-sesion?redirect=${encodeURIComponent(redirectToPath)}`
+      : "/iniciar-sesion";
+    redirect(loginTarget);
+  }
+
+  let isOnboarded = false;
+  let session: SessionPayload = rawSession;
+  try {
+    const checkResult = await checkOnboardedForUser(
+      rawSession.userId,
+      rawSession.email,
+      rawSession.role
     );
 
     if (!checkResult.active) {
-      invalidateUserSessionCache(session.userId);
+      invalidateUserSessionCache(rawSession.userId);
       const loginTarget = redirectToPath
         ? `/iniciar-sesion?redirect=${encodeURIComponent(redirectToPath)}`
         : "/iniciar-sesion";
       redirect(`/api/auth/logout?redirect=${encodeURIComponent(loginTarget)}`);
     }
 
+    session = {
+      ...rawSession,
+      email: checkResult.email,
+      role: checkResult.role,
+    };
+
     isOnboarded = checkResult.onboarded;
     if (!isOnboarded) {
       // Do not keep un-onboarded state cached so completing onboarding reflects immediately
-      invalidateUserSessionCache(session.userId);
+      invalidateUserSessionCache(rawSession.userId);
     }
   } catch (error: any) {
     if (error && typeof error === "object" && "digest" in error) {

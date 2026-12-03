@@ -4,6 +4,18 @@ import React, { Suspense, useCallback, useEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import {
+  Search,
+  MessagesSquare,
+  Bell,
+  BellOff,
+  MoreVertical,
+  Trash2,
+  Ban,
+  Flag,
+  MessageSquare,
+  Send,
+} from "lucide-react";
 import Modal from "@/components/ui/Modal";
 import { BackButton } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -699,7 +711,7 @@ function MessagesContent() {
             <div className={`md:col-span-4 flex-col bg-white rounded-2xl border border-slate-200 overflow-hidden flex-1 md:flex-initial md:h-full md:min-h-0 ${mobileView === 'list' ? 'flex' : 'hidden md:flex'}`}>
               <div className="p-3 border-b border-slate-100 shrink-0">
                 <div className="relative">
-                  <span className="material-symbols-rounded absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">search</span>
+                  <Search className="w-[18px] h-[18px] text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={searchQuery}
@@ -731,7 +743,7 @@ function MessagesContent() {
                 {!isLoading && filteredConversations.length === 0 && (
                   <div className="flex-1 p-6 flex flex-col items-center justify-center text-center gap-4 bg-slate-50/50 rounded-2xl border border-slate-100 m-2">
                     <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
-                      <span className="material-symbols-rounded text-[24px]">forum</span>
+                      <MessagesSquare className="w-6 h-6" />
                     </div>
                     <div className="flex flex-col gap-1.5 max-w-[240px]">
                       <h3 className="text-sm font-semibold text-slate-900 leading-tight">¿Con quién te gustaría conectar hoy?</h3>
@@ -777,8 +789,8 @@ function MessagesContent() {
                       <div className="flex items-center justify-between gap-1.5 min-w-0">
                         <p className="text-sm text-slate-500 truncate flex-1">{formatMessageBody(conversation.last_message?.body || "Sin mensajes aun")}</p>
                         {conversation.is_muted && (
-                          <span className="material-symbols-rounded text-slate-400 text-[16px] shrink-0" title="Silenciado">
-                            notifications_off
+                          <span title="Silenciado" className="shrink-0 text-slate-400 flex items-center">
+                            <BellOff className="w-4 h-4" />
                           </span>
                         )}
                       </div>
@@ -844,7 +856,7 @@ function MessagesContent() {
             ) : !selectedConv ? (
               <div className="hidden md:flex md:col-span-8 flex-col bg-white rounded-2xl border border-slate-200 overflow-hidden h-full relative min-h-0 items-center justify-center p-8 text-center bg-slate-50/20">
                 <div className="w-16 h-16 rounded-2xl bg-slate-50 flex items-center justify-center text-slate-400 mb-4 border border-slate-100/50">
-                  <span className="material-symbols-rounded text-[32px]">forum</span>
+                  <MessagesSquare className="w-8 h-8" />
                 </div>
                 <h2 className="text-xl md:text-2xl font-semibold text-slate-900 font-jakarta mb-2">Tus Mensajes</h2>
                 <p className="text-sm text-slate-500 max-w-sm mb-6 leading-relaxed">
@@ -916,7 +928,7 @@ function MessagesContent() {
                         onClick={() => setIsChatMenuOpen(!isChatMenuOpen)}
                         className={`flex items-center justify-center w-10 h-10 rounded-full transition-all border-none cursor-pointer bg-transparent ${isChatMenuOpen ? "bg-slate-100" : "hover:bg-slate-50"}`}
                       >
-                        <span className="material-symbols-rounded text-slate-400 hover:text-black transition-colors">more_vert</span>
+                        <MoreVertical className="w-5 h-5 text-slate-400 hover:text-black transition-colors" />
                       </button>
 
                       {isChatMenuOpen && (
@@ -925,9 +937,11 @@ function MessagesContent() {
                             onClick={handleMuteChat}
                             className="group w-full flex items-center gap-2.5 px-[14px] py-[14px] text-sm hover:bg-slate-50 transition-colors border-none outline-none cursor-pointer bg-transparent text-left"
                           >
-                            <span className="material-symbols-rounded text-slate-500 group-hover:text-slate-900 text-[18px] transition-colors">
-                              {selectedConv.is_muted ? "notifications" : "notifications_off"}
-                            </span>
+                            {selectedConv.is_muted ? (
+                              <Bell className="w-[18px] h-[18px] text-slate-500 group-hover:text-slate-900 transition-colors" />
+                            ) : (
+                              <BellOff className="w-[18px] h-[18px] text-slate-500 group-hover:text-slate-900 transition-colors" />
+                            )}
                             <span className="font-semibold text-slate-500 group-hover:text-slate-900 transition-colors">
                               {selectedConv.is_muted ? "Desactivar silencio" : "Silenciar chat"}
                             </span>
@@ -936,14 +950,14 @@ function MessagesContent() {
                             onClick={handleDeleteChat}
                             className="group w-full flex items-center gap-2.5 px-[14px] py-[14px] text-sm hover:bg-[#FF4B4B]/10 transition-colors border-none outline-none cursor-pointer bg-transparent text-left"
                           >
-                            <span className="material-symbols-rounded text-slate-500 group-hover:text-[#FF4B4B] text-[18px] transition-colors">delete</span>
+                            <Trash2 className="w-[18px] h-[18px] text-slate-500 group-hover:text-[#FF4B4B] transition-colors" />
                             <span className="font-semibold text-slate-500 group-hover:text-[#FF4B4B] transition-colors">Eliminar chat</span>
                           </button>
                           <button
                             onClick={handleBlockUser}
                             className="group w-full flex items-center gap-2.5 px-[14px] py-[14px] text-sm hover:bg-[#FF4B4B]/10 transition-colors border-none outline-none cursor-pointer bg-transparent text-left"
                           >
-                            <span className="material-symbols-rounded text-slate-500 group-hover:text-[#FF4B4B] text-[18px] transition-colors">block</span>
+                            <Ban className="w-[18px] h-[18px] text-slate-500 group-hover:text-[#FF4B4B] transition-colors" />
                             <span className="font-semibold text-slate-500 group-hover:text-[#FF4B4B] transition-colors">Bloquear usuario</span>
                           </button>
                           <button
@@ -953,7 +967,7 @@ function MessagesContent() {
                             }}
                             className="group w-full flex items-center gap-2.5 px-[14px] py-[14px] text-sm hover:bg-[#FF4B4B]/10 transition-colors border-none outline-none cursor-pointer bg-transparent text-left"
                           >
-                            <span className="material-symbols-rounded text-slate-500 group-hover:text-[#FF4B4B] text-[18px] transition-colors">flag</span>
+                            <Flag className="w-[18px] h-[18px] text-slate-500 group-hover:text-[#FF4B4B] transition-colors" />
                             <span className="font-semibold text-slate-500 group-hover:text-[#FF4B4B] transition-colors">Reportar usuario</span>
                           </button>
                         </div>
@@ -983,7 +997,7 @@ function MessagesContent() {
                   ) : messages.length === 0 ? (
                     <div className="flex-1 flex flex-col items-center justify-center text-center p-4">
                       <div className="w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center text-slate-400 mb-3">
-                        <span className="material-symbols-rounded text-[24px]">chat_bubble_outline</span>
+                        <MessageSquare className="w-6 h-6" />
                       </div>
                       <p className="text-sm font-semibold text-slate-800 mb-1">Saluda a {selectedConv.participant.name.split(" ")[0]}</p>
                       <p className="text-sm text-slate-400 max-w-[220px] leading-relaxed">
@@ -1131,7 +1145,7 @@ function MessagesContent() {
                             isSending ? "pointer-events-none" : ""
                           }`}
                         >
-                          <span className="material-symbols-rounded text-[18px] ml-0.5">send</span>
+                          <Send className="w-[18px] h-[18px] ml-0.5" />
                         </button>
                       </div>
                     </div>
@@ -1178,7 +1192,7 @@ function MessagesContent() {
                 <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
               ) : (
                 <>
-                  <span className="material-symbols-rounded text-[18px]">flag</span>
+                  <Flag className="w-[18px] h-[18px]" />
                   <span>Reportar</span>
                 </>
               )}

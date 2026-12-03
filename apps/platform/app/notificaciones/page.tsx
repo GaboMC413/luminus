@@ -2,6 +2,7 @@
 
 import React, { Suspense, useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { Search, ChevronLeft, ChevronRight, BellOff, Sparkles, User } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { formatRelativeTime } from "@/components/ui/PlatformNavbar";
 import { OnboardingProgressCard } from "@/components/ui/NotificationPopup";
@@ -227,7 +228,7 @@ function NotificationsContent() {
               {/* Search Bar */}
               <div className="p-3 border-b border-slate-100 shrink-0">
                 <div className="relative">
-                  <span className="material-symbols-rounded absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">search</span>
+                  <Search className="w-[18px] h-[18px] text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={searchQuery}
@@ -289,9 +290,7 @@ function NotificationsContent() {
                       onClick={handleScrollLeft}
                       className="w-8 h-8 flex items-center justify-center bg-white border border-slate-200 rounded-full shadow-md text-slate-500 hover:text-black transition-all cursor-pointer outline-none pointer-events-auto"
                     >
-                      <span className="material-symbols-rounded text-[20px] select-none">
-                        chevron_left
-                      </span>
+                      <ChevronLeft className="w-5 h-5" />
                     </button>
                   </div>
                 )}
@@ -302,9 +301,7 @@ function NotificationsContent() {
                       onClick={handleScrollRight}
                       className="w-8 h-8 flex items-center justify-center bg-white border border-slate-200 rounded-full shadow-md text-slate-500 hover:text-black transition-all cursor-pointer outline-none pointer-events-auto"
                     >
-                      <span className="material-symbols-rounded text-[20px] select-none">
-                        chevron_right
-                      </span>
+                      <ChevronRight className="w-5 h-5" />
                     </button>
                   </div>
                 )}
@@ -338,7 +335,7 @@ function NotificationsContent() {
                   </div>
                 ) : filteredNotifications.length === 0 ? (
                   <div className="p-12 text-center text-slate-400 text-sm flex flex-col items-center gap-4">
-                    <span className="material-symbols-rounded text-slate-300 text-[48px]">notifications_off</span>
+                    <BellOff className="w-12 h-12 text-slate-300" />
                     <span>No se encontraron notificaciones en esta sección</span>
                   </div>
                 ) : (
@@ -380,24 +377,11 @@ function NotificationsContent() {
                             />
                           ) : n.icon ? (
                             <div className="w-11 h-11 rounded-[10px] flex items-center justify-center luminus-gradient">
-                              <span
-                                className="material-symbols-rounded text-white transition-colors select-none"
-                                style={{
-                                  fontSize: "28px",
-                                  fontVariationSettings: "'FILL' 1, 'wght' 400, 'GRAD' 1, 'opsz' 48",
-                                }}
-                              >
-                                {n.icon}
-                              </span>
+                              <Sparkles className="w-6 h-6 text-white" />
                             </div>
                           ) : (
                             <div className="w-11 h-11 rounded-[10px] bg-slate-100 flex items-center justify-center">
-                              <span
-                                className="material-symbols-rounded text-[28px] text-slate-400 select-none"
-                                style={{ fontVariationSettings: "'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 48" }}
-                              >
-                                person
-                              </span>
+                              <User className="w-6 h-6 text-slate-400" />
                             </div>
                           )}
                         </div>
