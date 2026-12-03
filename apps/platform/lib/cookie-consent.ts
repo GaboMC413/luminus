@@ -40,6 +40,21 @@ export function parseCookieConsent(rawValue: string | null | undefined): CookieC
   }
 }
 
+export function getCookieDomain(hostname?: string): string | null {
+  const host =
+    hostname !== undefined
+      ? hostname
+      : typeof window !== "undefined"
+        ? window.location?.hostname
+        : "";
+  if (!host) return null;
+  const normalized = host.toLowerCase();
+  if (normalized === "luminuslatam.com" || normalized.endsWith(".luminuslatam.com")) {
+    return ".luminuslatam.com";
+  }
+  return null;
+}
+
 export function getCookieConsent(cookieSource?: string): CookieConsentPreferences | null {
   const source =
     cookieSource !== undefined
@@ -48,16 +63,36 @@ export function getCookieConsent(cookieSource?: string): CookieConsentPreference
         ? document.cookie
         : "";
 
-  if (!source) return null;
+  let best: CookieConsentPreferences | null = null;
+  let bestTime = -1;
 
-  const prefix = `${COOKIE_CONSENT_NAME}=`;
-  const parts = source.split(";");
-  for (const part of parts) {
-    const trimmed = part.trim();
-    if (trimmed.startsWith(prefix)) {
-      return parseCookieConsent(trimmed.slice(prefix.length));
+  if (source) {
+    const prefix = `${COOKIE_CONSENT_NAME}=`;
+    for (const part of source.split(";")) {
+      const trimmed = part.trim();
+      if (!trimmed.startsWith(prefix)) continue;
+      const parsed = parseCookieConsent(trimmed.slice(prefix.length));
+      if (!parsed) continue;
+      const parsedTime = parsed.updatedAt ? Date.parse(parsed.updatedAt) : 0;
+      const time = Number.isNaN(parsedTime) ? 0 : parsedTime;
+      if (!best || time >= bestTime) {
+        best = parsed;
+        bestTime = time;
+      }
     }
   }
+
+  if (best) return best;
+
+  if (cookieSource === undefined && typeof window !== "undefined") {
+    try {
+      const stored = window.localStorage.getItem(COOKIE_CONSENT_NAME);
+      return parseCookieConsent(stored);
+    } catch {
+      return null;
+    }
+  }
+
   return null;
 }
 
@@ -73,16 +108,28 @@ export function setCookieConsent(input: {
     updatedAt: new Date().toISOString(),
   };
 
+  const encoded = encodeURIComponent(JSON.stringify(prefs));
+
   if (typeof document !== "undefined") {
-    const encoded = encodeURIComponent(JSON.stringify(prefs));
     const secureFlag =
       typeof window !== "undefined" && window.location?.protocol === "https:"
         ? "; Secure"
         : "";
-    document.cookie = `${COOKIE_CONSENT_NAME}=${encoded}; Path=/; Max-Age=${COOKIE_CONSENT_MAX_AGE_SECONDS}; SameSite=Lax${secureFlag}`;
+    const cookieDomain = getCookieDomain();
+    if (cookieDomain) {
+      // Clear any legacy host-only cookie so it cannot shadow the shared domain cookie.
+      document.cookie = `${COOKIE_CONSENT_NAME}=; Path=/; Max-Age=0; SameSite=Lax${secureFlag}`;
+    }
+    const domainFlag = cookieDomain ? `; Domain=${cookieDomain}` : "";
+    document.cookie = `${COOKIE_CONSENT_NAME}=${encoded}; Path=/; Max-Age=${COOKIE_CONSENT_MAX_AGE_SECONDS}; SameSite=Lax${domainFlag}${secureFlag}`;
   }
 
   if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(COOKIE_CONSENT_NAME, encoded);
+    } catch {
+      // Ignore storage errors in restricted browsing modes.
+    }
     window.dispatchEvent(new CustomEvent(CONSENT_UPDATED_EVENT, { detail: prefs }));
   }
 
