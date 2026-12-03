@@ -3,6 +3,7 @@
 import React, { useRef, useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import usePlacesAutocomplete, { getGeocode, getLatLng } from "use-places-autocomplete";
+import { loadGoogleMapsPlaces } from "@/lib/loadGoogleMaps";
 import { COUNTRIES, Country } from "@/utils/countries";
 import { Button } from "@/components/ui/Button";
 import { InputField } from "@/components/ui/InputField";
@@ -54,10 +55,24 @@ export function PlacesSearchAutocomplete({
     suggestions: { status, data: suggestions },
     setValue,
     clearSuggestions,
+    init,
   } = usePlacesAutocomplete({
     defaultValue: externalValue || "",
     debounce: 300,
   });
+
+  useEffect(() => {
+    if (ready) return;
+    let cancelled = false;
+    loadGoogleMapsPlaces().then(() => {
+      if (!cancelled && (window as any).google?.maps?.places) {
+        init();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, init]);
 
   const lastResolvedValueRef = useRef(externalValue || "");
 

@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import usePlacesAutocomplete, { getGeocode } from "use-places-autocomplete";
+import { MapPin } from "lucide-react";
+import { loadGoogleMapsPlaces } from "@/lib/loadGoogleMaps";
 
 export interface BillingAddressData {
   address: string;
@@ -45,16 +47,18 @@ export function BillingAddressInput({
     debounce: 300,
   });
 
-  // Ensure Google Places initializes if the script finishes loading after mount
+  // Load Google Places on demand and initialize once ready
   useEffect(() => {
     if (ready) return;
-    const interval = setInterval(() => {
-      if (typeof window !== "undefined" && (window as any).google?.maps?.places) {
+    let cancelled = false;
+    loadGoogleMapsPlaces().then(() => {
+      if (!cancelled && (window as any).google?.maps?.places) {
         init();
-        clearInterval(interval);
       }
-    }, 200);
-    return () => clearInterval(interval);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [ready, init]);
 
   // Keep internal value synced only when defaultValue changes externally (not while typing)
@@ -185,9 +189,7 @@ export function BillingAddressInput({
           data-form-type="other"
           className="w-full h-11 pl-3.5 pr-10 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition-colors placeholder:text-slate-400 font-sans"
         />
-        <span className="material-symbols-outlined absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-[20px] pointer-events-none">
-          home_pin
-        </span>
+        <MapPin className="w-5 h-5 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
       </div>
 
       {/* Autocomplete Dropdown */}
@@ -207,9 +209,7 @@ export function BillingAddressInput({
                   isHighlighted ? "bg-slate-100 text-slate-900" : "bg-white text-slate-700 hover:bg-slate-50"
                 }`}
               >
-                <span className="material-symbols-outlined text-[16px] text-slate-400 shrink-0">
-                  location_on
-                </span>
+                <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
                 <span className="truncate">
                   <strong className="font-semibold text-slate-900">
                     {suggestion.structured_formatting.main_text}

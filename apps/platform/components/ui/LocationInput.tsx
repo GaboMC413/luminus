@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import usePlacesAutocomplete, { getGeocode } from "use-places-autocomplete";
 import { InputField } from "./InputField";
 import { sortLatamFirst } from "@/utils/locationUtils";
+import { loadGoogleMapsPlaces } from "@/lib/loadGoogleMaps";
 import { MapPin } from "lucide-react";
 
 interface LocationInputProps {
@@ -55,16 +56,18 @@ export const LocationInput = React.forwardRef<HTMLInputElement, LocationInputPro
       debounce: 300,
     });
 
-    // Ensure Google Places initializes if the script finishes loading after mount
+    // Load Google Places on demand and initialize once ready
     useEffect(() => {
       if (ready) return;
-      const interval = setInterval(() => {
-        if (typeof window !== "undefined" && (window as any).google?.maps?.places) {
+      let cancelled = false;
+      loadGoogleMapsPlaces().then(() => {
+        if (!cancelled && (window as any).google?.maps?.places) {
           init();
-          clearInterval(interval);
         }
-      }, 200);
-      return () => clearInterval(interval);
+      });
+      return () => {
+        cancelled = true;
+      };
     }, [ready, init]);
 
     // Reorder predictions: LatAm countries first, then rest of the world

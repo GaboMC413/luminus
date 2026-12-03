@@ -2,6 +2,7 @@
 
 import React, { useRef, useState, useEffect } from 'react';
 import AvatarEditor from 'react-avatar-editor';
+import { ZoomIn, ZoomOut } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 
 export interface PhotoEditorProps {
@@ -153,9 +154,7 @@ export function PhotoEditor({ image, onSave, onCancel }: PhotoEditorProps) {
         {/* Modal Controls */}
         <div className="px-6 py-5 flex flex-col gap-5">
           <div className="flex items-center gap-3">
-            <span className="material-symbols-outlined text-slate-400 text-[18px]">
-              zoom_out
-            </span>
+            <ZoomOut className="w-[18px] h-[18px] text-slate-400 shrink-0" />
             <input
               type="range"
               value={zoom}
@@ -165,9 +164,7 @@ export function PhotoEditor({ image, onSave, onCancel }: PhotoEditorProps) {
               onChange={(e) => setZoom(Number(e.target.value))}
               className="flex-1 accent-slate-900 cursor-pointer h-1.5 bg-zinc-100 rounded-lg appearance-none"
             />
-            <span className="material-symbols-outlined text-slate-400 text-[18px]">
-              zoom_in
-            </span>
+            <ZoomIn className="w-[18px] h-[18px] text-slate-400 shrink-0" />
           </div>
 
           <div className="flex gap-3">

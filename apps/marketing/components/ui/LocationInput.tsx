@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { sortLatamFirst } from '@/utils/locationUtils';
+import { loadGoogleMapsPlaces } from '@/lib/loadGoogleMaps';
 
 interface LocationInputProps {
   defaultValue?: string;
@@ -38,7 +39,9 @@ export const LocationInput = React.forwardRef<HTMLInputElement, LocationInputPro
   };
 
   useEffect(() => {
-    getAutocompleteService();
+    loadGoogleMapsPlaces().then(() => {
+      getAutocompleteService();
+    });
   }, []);
 
   useEffect(() => {
