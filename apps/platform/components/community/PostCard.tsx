@@ -73,9 +73,8 @@ export function PostCard({ post, currentUserProfile, onDeletePost, onEditPost, o
     ? "Cuenta Oficial"
     : post.authorLocation || (post.authorRole && post.authorRole !== "Miembro" ? post.authorRole : "Montevideo, Uruguay");
   const authorSubtitle = formatLocationDisplay(rawLocation);
-  const displayDate = mounted
-    ? formatPostDate(post.createdAt || post.date)
-    : post.date || "";
+  const displayDate =
+    mounted && post.createdAt ? formatPostDate(post.createdAt) : post.date || "";
 
   const hasMedia = Boolean(post.youtubeId || (post.imageUrl && !imgError));
   const { isTruncatable, truncatedText } = useMemo(() => {
@@ -584,7 +583,9 @@ export function PostCard({ post, currentUserProfile, onDeletePost, onEditPost, o
                             <>
                               <span className="text-slate-300 select-none text-[10px]">•</span>
                               <span className="text-xs font-normal text-slate-400 font-sans shrink-0">
-                                {mounted ? formatPostDate(comment.createdAt || comment.date) : comment.date || ""}
+                                {mounted && comment.createdAt
+                                  ? formatPostDate(comment.createdAt)
+                                  : comment.date || ""}
                               </span>
                             </>
                           )}
