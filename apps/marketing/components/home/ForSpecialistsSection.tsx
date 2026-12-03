@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { HeartHandshake } from "lucide-react";
 
 const SPECIALIST_PILLARS = [
   {
@@ -40,19 +41,11 @@ export function ForSpecialistsSection() {
             </h2>
           </div>
 
-          {/* 3 Pillars List with Material Symbol Icon */}
+          {/* 3 Pillars List */}
           <div className="flex flex-col gap-6 pt-2">
             {SPECIALIST_PILLARS.map((item, index) => (
               <div key={index} className="flex items-start gap-4">
-                <span 
-                  className="material-symbols-outlined text-white select-none shrink-0 mt-0.5"
-                  style={{ 
-                    fontSize: "24px", 
-                    fontVariationSettings: "'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24" 
-                  }}
-                >
-                  heart_smile
-                </span>
+                <HeartHandshake className="w-6 h-6 text-white shrink-0 mt-0.5" />
                 <div className="flex flex-col gap-1">
                   <h4 className="text-lg font-bold text-white leading-tight">
                     {item.title}

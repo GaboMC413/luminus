@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Share2, Check, CalendarPlus, Download } from "lucide-react";
+import { Share2, Check, CalendarPlus, Download, CalendarClock, Video } from "lucide-react";
 import { LocationInput } from "@/components/ui/LocationInput";
 import { Button } from "@/components/ui/Button";
 import { trackEventInscription } from "@/lib/meta-pixel";
@@ -345,14 +345,14 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
           <div className="bg-white rounded-2xl p-5 border border-slate-200/80 flex flex-col gap-4 shadow-2xs">
             <div className="flex items-center gap-4">
               <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-800 shrink-0">
-                <span className="material-symbols-outlined text-[20px] text-slate-800 select-none">calendar_clock</span>
+                <CalendarClock className="w-5 h-5 text-slate-800" />
               </div>
               <span className="text-base font-semibold text-slate-900">{formattedDateTime}</span>
             </div>
             <div className="w-full border-t border-slate-100" />
             <div className="flex items-center gap-4">
               <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-800 shrink-0">
-                <span className="material-symbols-outlined text-[20px] text-slate-800 select-none">videocam</span>
+                <Video className="w-5 h-5 text-slate-800" />
               </div>
               <span className="text-base font-semibold text-slate-900">{event.location || "Estreno en YouTube"}</span>
             </div>
@@ -515,14 +515,14 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
             <div className="bg-white rounded-2xl p-5 border border-slate-200/80 flex flex-col gap-4 shadow-2xs">
               <div className="flex items-center gap-4">
                 <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-800 shrink-0">
-                  <span className="material-symbols-outlined text-[20px] text-slate-800 select-none">calendar_clock</span>
+                  <CalendarClock className="w-5 h-5 text-slate-800" />
                 </div>
                 <span className="text-base font-semibold text-slate-900">{formattedDateTime}</span>
               </div>
               <div className="w-full border-t border-slate-100" />
               <div className="flex items-center gap-4">
                 <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-800 shrink-0">
-                  <span className="material-symbols-outlined text-[20px] text-slate-800 select-none">videocam</span>
+                  <Video className="w-5 h-5 text-slate-800" />
                 </div>
                 <span className="text-base font-semibold text-slate-900">{event.location || "Estreno en YouTube"}</span>
               </div>

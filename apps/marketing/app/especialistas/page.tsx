@@ -1,23 +1,19 @@
 import type { Metadata } from "next";
-import fs from "fs";
-import path from "path";
 import { getDbEvents } from "@/lib/events";
-import {
-  Navbar,
-  SpecialistsHero,
-  SpecialistsOverviewCard,
-  SpecialistsInterviewsSection,
-  SpecialistsDisciplines,
-  SpecialistsPlatformFeatures,
-  SpecialistsControlBanner,
-  SpecialistsProcessSteps,
-  SpecialistsFaq,
-  SpecialistsClosingCta,
-  Footer,
-} from "@/components";
+import youtubeVideos from "@/data/youtube_videos.json";
+import { Navbar } from "@/components/layout/Navbar";
+import { Footer } from "@/components/layout/Footer";
+import { SpecialistsHero } from "@/components/specialists/SpecialistsHero";
+import { SpecialistsOverviewCard } from "@/components/specialists/SpecialistsOverviewCard";
+import { SpecialistsInterviewsSection } from "@/components/specialists/SpecialistsInterviewsSection";
+import { SpecialistsDisciplines } from "@/components/specialists/SpecialistsDisciplines";
+import { SpecialistsPlatformFeatures } from "@/components/specialists/SpecialistsPlatformFeatures";
+import { SpecialistsControlBanner } from "@/components/specialists/SpecialistsControlBanner";
+import { SpecialistsProcessSteps } from "@/components/specialists/SpecialistsProcessSteps";
+import { SpecialistsFaq } from "@/components/specialists/SpecialistsFaq";
+import { SpecialistsClosingCta } from "@/components/specialists/SpecialistsClosingCta";
 
-export const revalidate = 0;
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "Forma parte de la Red de Especialistas | LUMINUS LATAM",
@@ -51,25 +47,12 @@ export const metadata: Metadata = {
 
 export default async function SpecialistsPage() {
   let dbEvents: any[] = [];
-  let jsonEvents: any[] = [];
+  const jsonEvents: any[] = Array.isArray(youtubeVideos) ? youtubeVideos : [];
 
   // 1. Fetch from DB
   const rawDb = await getDbEvents();
   if (Array.isArray(rawDb) && rawDb.length > 0) {
     dbEvents = rawDb;
-  }
-
-  // 2. Fetch local JSON events fallback
-  try {
-    let jsonPath = path.join(process.cwd(), "apps", "marketing", "data", "youtube_videos.json");
-    if (!fs.existsSync(jsonPath)) {
-      jsonPath = path.join(process.cwd(), "data", "youtube_videos.json");
-    }
-    if (fs.existsSync(jsonPath)) {
-      jsonEvents = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
-    }
-  } catch (fsErr) {
-    console.warn("[SpecialistsPage] Error reading youtube_videos.json:", fsErr);
   }
 
   // Deduplicate: DB events take priority over jsonEvents

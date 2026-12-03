@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { Calendar } from "lucide-react";
 import { checkIsUpcoming } from "@/lib/events";
 import { formatEventDateTime } from "@/lib/eventDateUtils";
 
@@ -129,7 +130,7 @@ export function UpcomingEventsTimeline({ events }: UpcomingEventsTimelineProps) 
         {upcomingList.length === 0 ? (
           <div className="w-full py-14 px-6 md:px-12 text-center bg-slate-50/80 rounded-3xl border border-slate-200 flex flex-col items-center justify-center gap-4 my-2">
             <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-slate-700 shadow-2xs">
-              <span className="material-symbols-outlined text-[24px]">calendar_today</span>
+              <Calendar className="w-6 h-6" />
             </div>
             <h2 className="text-xl md:text-2xl font-semibold text-slate-900 tracking-tight">
               Actualmente no hay próximas actividades disponibles

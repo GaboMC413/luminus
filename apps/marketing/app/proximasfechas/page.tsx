@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { getDbEvents } from "@/lib/events";
-import { Navbar, Footer } from "@/components";
+import { Navbar } from "@/components/layout/Navbar";
+import { Footer } from "@/components/layout/Footer";
 import { UpcomingEventsTimeline } from "@/components/events/UpcomingEventsTimeline";
 import { PastEventsGrid } from "@/components/events/PastEventsGrid";
 
-export const revalidate = 0;
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "Próximas Fechas | LUMINUS LATAM",

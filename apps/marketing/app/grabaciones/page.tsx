@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import fs from "fs";
-import path from "path";
 import { getDbEvents, checkIsUpcoming } from "@/lib/events";
-import { Navbar, Footer } from "@/components";
+import youtubeVideos from "@/data/youtube_videos.json";
+import { Navbar } from "@/components/layout/Navbar";
+import { Footer } from "@/components/layout/Footer";
 import { RecordingsGrid } from "@/components/events/RecordingsGrid";
 
-export const revalidate = 0;
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "Grabaciones | LUMINUS LATAM",
@@ -47,21 +46,9 @@ export default async function GrabacionesListingPage() {
     events = dbEvents;
   }
 
-  // 2. Fallback to local JSON if DB returned nothing
-  if (events.length === 0) {
-    try {
-      const jsonPath = path.join(process.cwd(), "apps", "marketing", "data", "youtube_videos.json");
-      if (fs.existsSync(jsonPath)) {
-        events = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
-      } else {
-        const altPath = path.join(process.cwd(), "data", "youtube_videos.json");
-        if (fs.existsSync(altPath)) {
-          events = JSON.parse(fs.readFileSync(altPath, "utf8"));
-        }
-      }
-    } catch (fsErr) {
-      console.error("[Grabaciones] Error reading local JSON:", fsErr);
-    }
+  // 2. Fallback to bundled JSON if DB returned nothing
+  if (events.length === 0 && Array.isArray(youtubeVideos)) {
+    events = youtubeVideos;
   }
 
   // Filter: recorded past events with a YouTube video

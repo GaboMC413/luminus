@@ -1,10 +1,12 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getDbEvents } from "@/lib/events";
-import { Navbar, EventRegistrationSection, Footer } from "@/components";
+import { Navbar } from "@/components/layout/Navbar";
+import { Footer } from "@/components/layout/Footer";
+import { EventRegistrationSection } from "@/components/events/EventRegistrationSection";
 
-export const revalidate = 0;
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 interface PageProps {
   params: Promise<{
@@ -12,7 +14,19 @@ interface PageProps {
   }>;
 }
 
-async function getEventBySlug(slug: string): Promise<any | null> {
+export async function generateStaticParams() {
+  try {
+    const events = await getDbEvents();
+    if (!Array.isArray(events)) return [];
+    return events
+      .filter((ev: any) => typeof ev?.slug === "string" && ev.slug.length > 0)
+      .map((ev: any) => ({ slug: ev.slug }));
+  } catch {
+    return [];
+  }
+}
+
+const getEventBySlug = cache(async (slug: string): Promise<any | null> => {
   const bySlug = await getDbEvents({ slug });
   if (bySlug) return bySlug;
 
@@ -22,7 +36,7 @@ async function getEventBySlug(slug: string): Promise<any | null> {
     if (byId) return byId;
   }
   return null;
-}
+});
 
 function getImageMimeType(url: string): string {
   const cleanUrl = url.split("?")[0].toLowerCase();
