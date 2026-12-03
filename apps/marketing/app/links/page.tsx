@@ -42,7 +42,7 @@ import { prisma } from "@/lib/db";
 import { getDbEvents } from "@/lib/events";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "Links | LUMINUS LATAM",

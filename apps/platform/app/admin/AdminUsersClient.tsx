@@ -33,7 +33,6 @@ import { SearchesTab } from "./components/tabs/SearchesTab";
 import { SpecialistsTab } from "./components/tabs/SpecialistsTab";
 import { SpacesTab } from "./components/tabs/SpacesTab";
 import { EmailLogsTab } from "./components/tabs/EmailLogsTab";
-import { MarketingTab } from "./components/tabs/MarketingTab";
 import { CategoriesTab } from "./components/tabs/CategoriesTab";
 import { EventsTab } from "./components/tabs/EventsTab";
 import { ContactTab } from "./components/tabs/ContactTab";
@@ -134,7 +133,9 @@ function AdminUsersShell({
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const tabFromUrl = (searchParams.get("tab") as AdminTab) || "usuarios";
+  const rawTabParam = searchParams.get("tab") as AdminTab | null;
+  const tabFromUrl: AdminTab =
+    rawTabParam && rawTabParam in ADMIN_TAB_LABELS ? rawTabParam : "usuarios";
   const [activeTab, setActiveTabState] = useState<AdminTab>(tabFromUrl);
 
   useEffect(() => {
@@ -415,8 +416,6 @@ function AdminUsersShell({
           {activeTab === "contacto" && (
             <ContactTab messages={contactMessages} />
           )}
-
-          {activeTab === "marketing" && <MarketingTab />}
 
           {activeTab === "emails" && <EmailLogsTab emailLogs={emailLogs} />}
 

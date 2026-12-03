@@ -326,7 +326,7 @@ export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
       if (res.ok && data.success) {
         if (data.reconcile) {
           notify({
-            type: "success",
+            type: data.sesError ? "warning" : "success",
             title: "Sincronización completada",
             message: data.message || "Sincronización completada.",
           });

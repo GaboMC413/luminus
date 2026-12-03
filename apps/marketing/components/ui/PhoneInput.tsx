@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
+import { Globe } from "lucide-react";
 import { COUNTRIES, Country } from "@/lib/countries";
 
 interface PhoneInputProps {
@@ -207,12 +208,7 @@ export function PhoneInput({
             {activeCountry.dial}
           </span>
         ) : (
-          <span
-            className={`material-symbols-outlined text-[19px] select-none ${dark ? "text-zinc-400" : "text-slate-400"}`}
-            style={{ fontVariationSettings: "'wght' 300", fontWeight: 300 }}
-          >
-            language
-          </span>
+          <Globe className={`w-[18px] h-[18px] ${dark ? "text-zinc-400" : "text-slate-400"}`} />
         )}
         <svg
           width="10"

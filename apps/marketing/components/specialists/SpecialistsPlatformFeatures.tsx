@@ -1,33 +1,34 @@
 import Image from "next/image";
+import { Briefcase, CalendarCheck, Users, Armchair, BookOpen, Mic, type LucideIcon } from "lucide-react";
 
-const PLATFORM_FEATURES = [
+const PLATFORM_FEATURES: Array<{ icon: LucideIcon; title: string; desc: string }> = [
   {
-    icon: "business_center",
+    icon: Briefcase,
     title: "Presenta tu perfil profesional",
     desc: "Haz visible tu experiencia, especialidad y enfoque de trabajo.",
   },
   {
-    icon: "calendar_check",
+    icon: CalendarCheck,
     title: "Agenda sesiones introductorias",
     desc: "Coordina encuentros breves para un primer acercamiento.",
   },
   {
-    icon: "groups",
+    icon: Users,
     title: "Crea grupos temáticos",
     desc: "Abre espacios para compartir experiencias y recursos.",
   },
   {
-    icon: "chair",
+    icon: Armchair,
     title: "Suma tu espacio a la red",
     desc: "Publica tu consultorio, clínica o espacio de bienestar.",
   },
   {
-    icon: "books_movies_and_music",
+    icon: BookOpen,
     title: "Ofrece cursos y capacitaciones",
     desc: "Acerca tus propuestas formativas a la comunidad.",
   },
   {
-    icon: "mic",
+    icon: Mic,
     title: "Participa en entrevistas",
     desc: "Comparte tu mirada profesional y amplía tu visibilidad.",
   },
@@ -61,16 +62,11 @@ export function SpecialistsPlatformFeatures() {
 
           {/* 6 Features Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 xl:gap-x-12 gap-y-7 pt-2">
-            {PLATFORM_FEATURES.map((item, index) => (
+            {PLATFORM_FEATURES.map((item, index) => {
+              const Icon = item.icon;
+              return (
               <div key={index} className="flex items-start gap-3.5">
-                <span
-                  className="material-symbols-rounded text-white text-[24px] shrink-0 mt-0.5 select-none"
-                  style={{
-                    fontVariationSettings: "'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24",
-                  }}
-                >
-                  {item.icon}
-                </span>
+                <Icon className="w-6 h-6 text-white shrink-0 mt-0.5" />
                 <div className="flex flex-col gap-1">
                   <h3 className="text-lg font-bold text-white leading-tight">
                     {item.title}
@@ -80,7 +76,8 @@ export function SpecialistsPlatformFeatures() {
                   </p>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Black CTA Button */}

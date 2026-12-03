@@ -1,21 +1,17 @@
-import fs from "fs";
-import path from "path";
 import type { Metadata } from "next";
 import { getDbEvents } from "@/lib/events";
-import {
-  Navbar,
-  EventsHero,
-  EventsOverviewCard,
-  InterviewsSection,
-  EventsVoicesCallout,
-  EventsFormatsGrid,
-  EventsFaq,
-  EventsClosingCta,
-  Footer,
-} from "@/components";
+import youtubeVideos from "@/data/youtube_videos.json";
+import { Navbar } from "@/components/layout/Navbar";
+import { Footer } from "@/components/layout/Footer";
+import { EventsHero } from "@/components/events/EventsHero";
+import { EventsOverviewCard } from "@/components/events/EventsOverviewCard";
+import { InterviewsSection } from "@/components/home/InterviewsSection";
+import { EventsVoicesCallout } from "@/components/events/EventsVoicesCallout";
+import { EventsFormatsGrid } from "@/components/events/EventsFormatsGrid";
+import { EventsFaq } from "@/components/events/EventsFaq";
+import { EventsClosingCta } from "@/components/events/EventsClosingCta";
 
-export const revalidate = 0;
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "Entrevistas y Encuentros | LUMINUS LATAM",
@@ -56,21 +52,9 @@ export default async function EntrevistasYEncuentrosPage() {
     events = dbEvents;
   }
 
-  // 2. Fallback to local JSON if DB returned nothing
-  if (events.length === 0) {
-    try {
-      const jsonPath = path.join(process.cwd(), "apps", "marketing", "data", "youtube_videos.json");
-      if (fs.existsSync(jsonPath)) {
-        events = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
-      } else {
-        const altPath = path.join(process.cwd(), "data", "youtube_videos.json");
-        if (fs.existsSync(altPath)) {
-          events = JSON.parse(fs.readFileSync(altPath, "utf8"));
-        }
-      }
-    } catch (fsErr) {
-      console.error("[EntrevistasPage] Error reading local JSON:", fsErr);
-    }
+  // 2. Fallback to bundled JSON if DB returned nothing
+  if (events.length === 0 && Array.isArray(youtubeVideos)) {
+    events = youtubeVideos;
   }
 
   return (

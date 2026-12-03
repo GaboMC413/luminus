@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
-import Script from "next/script";
 import { MetaPixel } from "@/components/analytics/MetaPixel";
 import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics";
 import { CookieConsentBanner } from "@/components/legal/CookieConsentBanner";
@@ -10,8 +9,6 @@ const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
   variable: "--font-jakarta",
 });
-
-const googleMapsApiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://luminuslatam.com";
 
@@ -59,19 +56,11 @@ export default function RootLayout({
     <html lang="es" className={`${jakarta.variable} font-sans scroll-smooth`}>
       <head>
         <MetaPixel />
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-25..0&display=block" />
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-25..0&display=block" />
       </head>
       <body className="bg-white text-slate-900 antialiased selection:bg-slate-900 selection:text-white min-h-screen flex flex-col">
 
         {/* Google Analytics (gtag.js) — gated by cookie consent */}
         <GoogleAnalytics measurementId="G-1H9DDE1V0C" scriptId="google-analytics" />
-        {googleMapsApiKey ? (
-          <Script
-            src={`https://maps.googleapis.com/maps/api/js?key=${googleMapsApiKey}&libraries=places&language=es&loading=async`}
-            strategy="afterInteractive"
-          />
-        ) : null}
         {children}
         <CookieConsentBanner />
       </body>

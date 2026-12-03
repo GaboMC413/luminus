@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   Home,
   HeartHandshake,
@@ -19,11 +20,24 @@ import {
   LogOut,
   ChevronDown
 } from "lucide-react";
-import { NotificationPopup } from "./NotificationPopup";
-import { MessagesPopup } from "./MessagesPopup";
-import { ChatPopup } from "./ChatPopup";
-import { SuccessModal } from "./SuccessModal";
 import { UserAvatar } from "./UserAvatar";
+
+const NotificationPopup = dynamic(
+  () => import("./NotificationPopup").then((m) => m.NotificationPopup),
+  { ssr: false }
+);
+const MessagesPopup = dynamic(
+  () => import("./MessagesPopup").then((m) => m.MessagesPopup),
+  { ssr: false }
+);
+const ChatPopup = dynamic(
+  () => import("./ChatPopup").then((m) => m.ChatPopup),
+  { ssr: false }
+);
+const SuccessModal = dynamic(
+  () => import("./SuccessModal").then((m) => m.SuccessModal),
+  { ssr: false }
+);
 import {
   getCachedData,
   setCachedData,

@@ -42,7 +42,6 @@ export const ADMIN_TAB_LABELS: Record<AdminTab, string> = {
   logs: "Historial de acciones",
   categorias: "Categorías",
   notificaciones: "Notificaciones",
-  marketing: "Email marketing",
   links: "Links",
 };
 

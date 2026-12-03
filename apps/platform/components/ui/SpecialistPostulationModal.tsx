@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
+import { PlusCircle, Trash2, Link as LinkIcon, Camera, Globe } from 'lucide-react';
 import Modal from './Modal';
 import Button from './Button';
 import InputField from './InputField';
@@ -198,7 +199,7 @@ export function SpecialistPostulationModal({
               onClick={handleAddCourse}
               className="text-[12px] font-bold text-slate-900 hover:underline flex items-center gap-1 bg-transparent border-none cursor-pointer"
             >
-              <span className="material-symbols-outlined text-[16px]">add_circle</span>
+              <PlusCircle className="w-4 h-4" />
               Agregar Curso
             </button>
           </div>
@@ -230,7 +231,7 @@ export function SpecialistPostulationModal({
                   onClick={() => handleRemoveCourse(idx)}
                   className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors bg-transparent border-none cursor-pointer shrink-0"
                 >
-                  <span className="material-symbols-outlined text-[20px]">delete</span>
+                  <Trash2 className="w-5 h-5" />
                 </button>
               </div>
             ))}
@@ -242,7 +243,7 @@ export function SpecialistPostulationModal({
           <label className="text-label ml-1 font-jakarta font-bold">Enlaces Profesionales y Redes</label>
           <div className="flex flex-col gap-2">
             <div className="relative flex items-center">
-              <span className="material-symbols-outlined text-slate-400 absolute left-4 text-[20px]">link</span>
+              <LinkIcon className="w-5 h-5 text-slate-400 absolute left-4" />
               <InputField
                 type="text"
                 value={linkedinUrl}
@@ -252,7 +253,7 @@ export function SpecialistPostulationModal({
               />
             </div>
             <div className="relative flex items-center">
-              <span className="material-symbols-outlined text-slate-400 absolute left-4 text-[20px]">photo_camera</span>
+              <Camera className="w-5 h-5 text-slate-400 absolute left-4" />
               <InputField
                 type="text"
                 value={instagramUrl}
@@ -262,7 +263,7 @@ export function SpecialistPostulationModal({
               />
             </div>
             <div className="relative flex items-center">
-              <span className="material-symbols-outlined text-slate-400 absolute left-4 text-[20px]">language</span>
+              <Globe className="w-5 h-5 text-slate-400 absolute left-4" />
               <InputField
                 type="url"
                 value={websiteUrl}

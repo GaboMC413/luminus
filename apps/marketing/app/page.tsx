@@ -1,26 +1,22 @@
-import fs from "fs";
-import path from "path";
 import { getDbEvents } from "@/lib/events";
-import {
-  Navbar,
-  Hero,
-  DarkFeatureShowcase,
-  FeatureCards,
-  CategoriesGrid,
-  SpecialistsHighlight,
-  ConversationSection,
-  InterviewsSection,
-  ForSpecialistsSection,
-  PricingSection,
-  FaqSection,
-  ContactBanner,
-  Footer,
-} from "@/components";
+import youtubeVideos from "@/data/youtube_videos.json";
+import { Navbar } from "@/components/layout/Navbar";
+import { Footer } from "@/components/layout/Footer";
+import { Hero } from "@/components/home/Hero";
+import { DarkFeatureShowcase } from "@/components/home/DarkFeatureShowcase";
+import { FeatureCards } from "@/components/home/FeatureCards";
+import { CategoriesGrid } from "@/components/home/CategoriesGrid";
+import { SpecialistsHighlight } from "@/components/specialists/SpecialistsHighlight";
+import { ConversationSection } from "@/components/home/ConversationSection";
+import { InterviewsSection } from "@/components/home/InterviewsSection";
+import { ForSpecialistsSection } from "@/components/home/ForSpecialistsSection";
+import { PricingSection } from "@/components/home/PricingSection";
+import { FaqSection } from "@/components/home/FaqSection";
+import { ContactBanner } from "@/components/home/ContactBanner";
 
 import type { Metadata } from "next";
 
-export const revalidate = 0;
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "LUMINUS LATAM | Una red para conectar, aprender y cuidar tu bienestar",
@@ -54,25 +50,12 @@ export const metadata: Metadata = {
 
 export default async function Home() {
   let dbEvents: any[] = [];
-  let jsonEvents: any[] = [];
+  const jsonEvents: any[] = Array.isArray(youtubeVideos) ? youtubeVideos : [];
 
   // 1. Fetch from DB
   const rawDb = await getDbEvents();
   if (Array.isArray(rawDb) && rawDb.length > 0) {
     dbEvents = rawDb;
-  }
-
-  // 2. Fetch local JSON events fallback
-  try {
-    let jsonPath = path.join(process.cwd(), "apps", "marketing", "data", "youtube_videos.json");
-    if (!fs.existsSync(jsonPath)) {
-      jsonPath = path.join(process.cwd(), "data", "youtube_videos.json");
-    }
-    if (fs.existsSync(jsonPath)) {
-      jsonEvents = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
-    }
-  } catch (fsErr) {
-    console.warn("[Home] Error reading youtube_videos.json:", fsErr);
   }
 
   // Deduplicate: DB events take priority over jsonEvents

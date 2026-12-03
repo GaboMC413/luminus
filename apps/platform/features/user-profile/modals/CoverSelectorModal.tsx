@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Image from "next/image";
 import { Check } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -62,10 +63,12 @@ export function CoverSelectorModal({ isOpen, onClose, onSelect, currentCover }: 
                   : "border border-slate-200/80 hover:border-slate-400"
               }`}
             >
-              <img
+              <Image
                 src={url}
                 alt={`Portada ${idx + 1}`}
-                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                fill
+                sizes="(max-width: 640px) 50vw, 220px"
+                className="object-cover transition-transform duration-300 group-hover:scale-105"
               />
               {isSelected && (
                 <span className="absolute top-2 right-2 bg-slate-900 text-white rounded-full w-6 h-6 flex items-center justify-center shadow-xs">
