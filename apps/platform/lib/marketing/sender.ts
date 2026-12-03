@@ -28,6 +28,9 @@ export interface AwsAccountMetrics {
 
 export interface SuppressionSyncResult {
   syncedCount: number;
+  createdCount: number;
+  updatedCount: number;
+  unchangedCount: number;
   totalSuppressed: number;
   complaintsCount: number;
   bouncesCount: number;
@@ -87,18 +90,43 @@ export async function syncAwsSuppressionListToDb(): Promise<SuppressionSyncResul
   } while (nextToken);
 
   if (suppressedMap.size === 0) {
-    return { syncedCount: 0, totalSuppressed: 0, complaintsCount: 0, bouncesCount: 0 };
+    return {
+      syncedCount: 0,
+      createdCount: 0,
+      updatedCount: 0,
+      unchangedCount: 0,
+      totalSuppressed: 0,
+      complaintsCount: 0,
+      bouncesCount: 0,
+    };
   }
 
   let complaintsCount = 0;
   let bouncesCount = 0;
-  let syncedCount = 0;
+  let createdCount = 0;
+  let updatedCount = 0;
+  let unchangedCount = 0;
   const entries = Array.from(suppressedMap.entries());
+  const allEmails = entries.map(([email]) => email);
 
   for (const [, info] of entries) {
     if (info.reason.toUpperCase() === "COMPLAINT") complaintsCount++;
     else bouncesCount++;
   }
+
+  const [existingContacts, existingUnsubs] = await Promise.all([
+    prisma.marketingContact.findMany({
+      where: { email: { in: allEmails } },
+      select: { email: true, status: true, bounceReason: true },
+    }),
+    prisma.unsubscribedEmail.findMany({
+      where: { email: { in: allEmails } },
+      select: { email: true, reason: true },
+    }),
+  ]);
+
+  const contactByEmail = new Map(existingContacts.map((c) => [c.email, c]));
+  const unsubByEmail = new Map(existingUnsubs.map((u) => [u.email, u]));
 
   const CHUNK = 50;
   for (let i = 0; i < entries.length; i += CHUNK) {
@@ -110,40 +138,59 @@ export async function syncAwsSuppressionListToDb(): Promise<SuppressionSyncResul
         const reasonText = isComplaint
           ? "Reporte de abuso / spam en AWS SES"
           : "Rebote de entrega (Bounce) en AWS SES";
+        const targetBounceReason = `${reasonText}${info.date ? ` (${info.date})` : ""}`;
+        const targetUnsubReason = `AWS SES ${info.reason}`;
 
-        await prisma.marketingContact.upsert({
-          where: { email },
-          create: {
-            email,
-            firstName: "Contacto",
-            lastName: "Suprimido (AWS)",
-            status: targetStatus,
-            source: "AWS SES Suppression Sync",
-            tags: ["AWS SES", isComplaint ? "complaint" : "bounced"],
-            bounceReason: `${reasonText}${info.date ? ` (${info.date})` : ""}`,
-          },
-          update: {
-            status: targetStatus,
-            bounceReason: `${reasonText}${info.date ? ` (${info.date})` : ""}`,
-          },
-        });
+        const existingContact = contactByEmail.get(email);
+        const contactNeedsSync =
+          !existingContact ||
+          existingContact.status !== targetStatus ||
+          existingContact.bounceReason !== targetBounceReason;
 
-        await prisma.unsubscribedEmail.upsert({
-          where: { email },
-          create: {
-            email,
-            reason: `AWS SES ${info.reason}`,
-            source: isComplaint ? "ses_complaint" : "ses_bounce",
-          },
-          update: { reason: `AWS SES ${info.reason}` },
-        });
-        syncedCount++;
+        if (contactNeedsSync) {
+          await prisma.marketingContact.upsert({
+            where: { email },
+            create: {
+              email,
+              firstName: "Contacto",
+              lastName: "Suprimido (AWS)",
+              status: targetStatus,
+              source: "AWS SES Suppression Sync",
+              tags: ["AWS SES", isComplaint ? "complaint" : "bounced"],
+              bounceReason: targetBounceReason,
+            },
+            update: {
+              status: targetStatus,
+              bounceReason: targetBounceReason,
+            },
+          });
+          if (existingContact) updatedCount++;
+          else createdCount++;
+        } else {
+          unchangedCount++;
+        }
+
+        const existingUnsub = unsubByEmail.get(email);
+        if (!existingUnsub || existingUnsub.reason !== targetUnsubReason) {
+          await prisma.unsubscribedEmail.upsert({
+            where: { email },
+            create: {
+              email,
+              reason: targetUnsubReason,
+              source: isComplaint ? "ses_complaint" : "ses_bounce",
+            },
+            update: { reason: targetUnsubReason },
+          });
+        }
       })
     );
   }
 
   return {
-    syncedCount,
+    syncedCount: createdCount + updatedCount,
+    createdCount,
+    updatedCount,
+    unchangedCount,
     totalSuppressed: suppressedMap.size,
     complaintsCount,
     bouncesCount,

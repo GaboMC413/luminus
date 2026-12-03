@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { Copy, ExternalLink, Mail, Plus, RefreshCw, Users } from "lucide-react";
+import { Copy, Mail, Plus, RefreshCw, Target, Users } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { AdminBadge, AdminCard, AdminPageHeader, AdminPageShell } from "../AdminDesignSystem";
-import { useAdminFeedback } from "../AdminFeedbackProvider";
+import { AdminBadge, AdminCard, AdminPageHeader } from "../../components/AdminDesignSystem";
+import { useAdminFeedback } from "../../components/AdminFeedbackProvider";
 import { MarketingCampaignDTO, MarketingDashboardSummary } from "@/lib/marketing/types";
 
 interface AwsMetrics {
@@ -17,7 +17,21 @@ interface AwsMetrics {
   sendingEnabled: boolean;
 }
 
-export function MarketingTab() {
+interface MarketingHomeProps {
+  onNavigateTab: (tab: "contacts" | "audiences" | "campaigns" | "send") => void;
+  onNewCampaign: () => void;
+  onEditCampaign: (campaign: MarketingCampaignDTO) => void;
+  onViewMetrics: (campaignId: string) => void;
+  onDuplicateCampaign: (campaignId: string) => Promise<void>;
+}
+
+export function MarketingHome({
+  onNavigateTab,
+  onNewCampaign,
+  onEditCampaign,
+  onViewMetrics,
+  onDuplicateCampaign,
+}: MarketingHomeProps) {
   const { notify } = useAdminFeedback();
   const [summary, setSummary] = useState<MarketingDashboardSummary | null>(null);
   const [awsMetrics, setAwsMetrics] = useState<AwsMetrics | null>(null);
@@ -54,7 +68,7 @@ export function MarketingTab() {
       const data = await res.json();
       if (res.ok && data.success) {
         notify({
-          type: "success",
+          type: data.sesError ? "warning" : "success",
           title: "Sincronización completada",
           message: data.message || "Base de datos y supresiones SES sincronizadas.",
         });
@@ -80,16 +94,8 @@ export function MarketingTab() {
   const handleDuplicate = async (cmp: MarketingCampaignDTO) => {
     setDuplicatingId(cmp.id);
     try {
-      const res = await fetch("/api/admin/email-marketing/campaigns", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "duplicate", id: cmp.id }),
-      });
-      const data = await res.json();
-      if (res.ok && data.campaign?.id) {
-        window.open(`/admin/email-marketing?tab=campaigns&campaignId=${data.campaign.id}`, "_blank", "noopener");
-        await loadSummary();
-      }
+      await onDuplicateCampaign(cmp.id);
+      await loadSummary();
     } finally {
       setDuplicatingId(null);
     }
@@ -98,7 +104,7 @@ export function MarketingTab() {
   const pct = (num = 0, den = 0) => (den > 0 ? `${Math.round((num / den) * 1000) / 10}%` : "0%");
 
   return (
-    <AdminPageShell mode="scroll">
+    <div className="space-y-6">
       <AdminPageHeader
         title="Email Marketing"
         actions={
@@ -108,25 +114,23 @@ export function MarketingTab() {
               <span>{syncing ? "Sincronizando..." : "Sincronizar SES"}</span>
             </Button>
 
-            <a
-              href="/admin/email-marketing?tab=contacts"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-label font-semibold transition-colors"
+            <button
+              type="button"
+              onClick={() => onNavigateTab("contacts")}
+              className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-label font-semibold transition-colors cursor-pointer"
             >
               <Users className="w-4 h-4" />
               <span>Contactos</span>
-            </a>
+            </button>
 
-            <a
-              href="/admin/email-marketing?tab=campaigns"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-slate-900 hover:bg-black text-white text-label font-semibold transition-colors"
+            <button
+              type="button"
+              onClick={() => onNavigateTab("campaigns")}
+              className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-slate-900 hover:bg-black text-white text-label font-semibold transition-colors cursor-pointer"
             >
-              <ExternalLink className="w-4 h-4" />
-              <span>Estudio de Campañas</span>
-            </a>
+              <Mail className="w-4 h-4" />
+              <span>Campañas</span>
+            </button>
           </>
         }
       />
@@ -134,7 +138,9 @@ export function MarketingTab() {
       {/* Restrained Neutral Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <AdminCard className="p-4">
-          <div className="text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500">Contactos Activos</div>
+          <div className="text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500">
+            Contactos Activos
+          </div>
           <div className="mt-1 text-title-page text-slate-900">
             {loading ? "—" : (summary?.contacts.active ?? 0).toLocaleString()}
           </div>
@@ -144,7 +150,9 @@ export function MarketingTab() {
         </AdminCard>
 
         <AdminCard className="p-4">
-          <div className="text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500">Desuscritos</div>
+          <div className="text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500">
+            Desuscritos
+          </div>
           <div className="mt-1 text-title-page text-slate-900">
             {loading ? "—" : (summary?.contacts.unsubscribed ?? 0).toLocaleString()}
           </div>
@@ -152,7 +160,9 @@ export function MarketingTab() {
         </AdminCard>
 
         <AdminCard className="p-4">
-          <div className="text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500">Rebotes / Quejas</div>
+          <div className="text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500">
+            Rebotes / Quejas
+          </div>
           <div className="mt-1 text-title-page text-slate-900">
             {loading
               ? "—"
@@ -162,22 +172,26 @@ export function MarketingTab() {
         </AdminCard>
 
         <AdminCard className="p-4">
-          <div className="text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500">Audiencias</div>
+          <div className="text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500">
+            Audiencias
+          </div>
           <div className="mt-1 text-title-page text-slate-900">
             {loading ? "—" : summary?.audiencesCount ?? 0}
           </div>
-          <a
-            href="/admin/email-marketing?tab=audiences"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-0.5 inline-block text-meta font-semibold text-slate-700 hover:underline"
+          <button
+            type="button"
+            onClick={() => onNavigateTab("audiences")}
+            className="mt-0.5 inline-flex items-center gap-1 text-meta font-semibold text-slate-700 hover:underline bg-transparent border-none p-0 cursor-pointer"
           >
-            Ver segmentos →
-          </a>
+            <Target className="w-3 h-3" />
+            <span>Ver segmentos →</span>
+          </button>
         </AdminCard>
 
         <AdminCard className="p-4">
-          <div className="text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500">Cuota SES (24h)</div>
+          <div className="text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500">
+            Cuota SES (24h)
+          </div>
           <div className="mt-1 text-title-page text-slate-900">
             {awsMetrics ? `${awsMetrics.sentLast24Hours.toLocaleString()}` : "—"}
           </div>
@@ -193,15 +207,14 @@ export function MarketingTab() {
       <AdminCard>
         <div className="px-5 py-4 border-b border-slate-200/80 bg-white flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-title-section text-slate-900">Campañas Recientes</h2>
-          <a
-            href="/admin/email-marketing?tab=campaigns&new=1"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-slate-900 hover:bg-black text-white text-label font-semibold transition-colors"
+          <button
+            type="button"
+            onClick={onNewCampaign}
+            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-slate-900 hover:bg-black text-white text-label font-semibold transition-colors cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Nueva Campaña</span>
-          </a>
+          </button>
         </div>
 
         <div className="overflow-x-auto">
@@ -288,14 +301,15 @@ export function MarketingTab() {
                     </td>
                     <td className="px-5 py-3.5 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-2">
-                        <a
-                          href={`/admin/email-marketing?tab=campaigns&campaignId=${cmp.id}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center h-8 px-3 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 text-label font-medium transition-colors"
+                        <button
+                          type="button"
+                          onClick={() =>
+                            cmp.status === "COMPLETED" ? onViewMetrics(cmp.id) : onEditCampaign(cmp)
+                          }
+                          className="inline-flex items-center h-8 px-3 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 text-label font-medium transition-colors cursor-pointer"
                         >
                           {cmp.status === "COMPLETED" ? "Métricas" : "Editar"}
-                        </a>
+                        </button>
                         <Button
                           type="button"
                           variant="soft"
@@ -315,6 +329,6 @@ export function MarketingTab() {
           </table>
         </div>
       </AdminCard>
-    </AdminPageShell>
+    </div>
   );
 }

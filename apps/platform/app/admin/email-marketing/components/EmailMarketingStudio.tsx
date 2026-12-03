@@ -9,6 +9,7 @@ import {
   Edit2,
   Eye,
   FileText,
+  Home,
   Mail,
   Plus,
   Send,
@@ -27,12 +28,14 @@ import { ContactsManager } from "./ContactsManager";
 import { AudiencesManager } from "./AudiencesManager";
 import { CampaignStudioEditor } from "./CampaignStudioEditor";
 import { CampaignAnalyticsAndSend } from "./CampaignAnalyticsAndSend";
+import { MarketingHome } from "./MarketingHome";
 import {
   AdminFeedbackProvider,
   useAdminFeedback,
 } from "../../components/AdminFeedbackProvider";
 
-type StudioTab = "contacts" | "audiences" | "campaigns" | "send";
+type StudioTab = "home" | "contacts" | "audiences" | "campaigns" | "send";
+const VALID_STUDIO_TABS: StudioTab[] = ["home", "contacts", "audiences", "campaigns", "send"];
 
 export function EmailMarketingStudio() {
   return (
@@ -45,7 +48,8 @@ export function EmailMarketingStudio() {
 function EmailMarketingStudioShell() {
   const { notify, confirm } = useAdminFeedback();
   const searchParams = useSearchParams();
-  const initialTab = (searchParams.get("tab") as StudioTab) || "campaigns";
+  const rawTab = searchParams.get("tab") as StudioTab | null;
+  const initialTab: StudioTab = rawTab && VALID_STUDIO_TABS.includes(rawTab) ? rawTab : "home";
   const initialCampaignId = searchParams.get("campaignId") || "";
   const openNewParam = searchParams.get("new") === "1";
 
@@ -179,9 +183,16 @@ function EmailMarketingStudioShell() {
       {/* Studio Top Bar */}
       <header className="sticky top-0 z-40 w-full h-[64px] bg-white border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between shadow-xs">
         <div className="flex items-center gap-3">
-          <Link href="/admin?tab=marketing" className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("home");
+              setEditingCampaign(null);
+            }}
+            className="flex items-center gap-2.5 bg-transparent border-none p-0 cursor-pointer"
+          >
             <img src="/logo-luminus-black.svg" alt="Luminus" className="h-[20px]" />
-          </Link>
+          </button>
           <span className="px-2.5 py-0.5 text-[11px] font-bold tracking-wider uppercase bg-slate-100 text-slate-700 rounded-md border border-slate-200">
             Estudio de Marketing
           </span>
@@ -189,6 +200,7 @@ function EmailMarketingStudioShell() {
 
         <nav className="flex items-center gap-1.5">
           {[
+            { id: "home" as StudioTab, label: "Inicio", icon: Home },
             { id: "contacts" as StudioTab, label: "Contactos", icon: Users },
             { id: "audiences" as StudioTab, label: `Audiencias (${audiences.length})`, icon: Target },
             { id: "campaigns" as StudioTab, label: `Campañas (${campaigns.length})`, icon: Mail },
@@ -217,7 +229,7 @@ function EmailMarketingStudioShell() {
           })}
 
           <Link
-            href="/admin?tab=marketing"
+            href="/admin"
             className="ml-2 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
@@ -227,6 +239,26 @@ function EmailMarketingStudioShell() {
       </header>
 
       <main className="max-w-[1440px] mx-auto p-4 sm:p-6 space-y-6">
+        {activeTab === "home" && (
+          <MarketingHome
+            onNavigateTab={(tab) => {
+              setActiveTab(tab);
+              setEditingCampaign(null);
+            }}
+            onNewCampaign={() => setIsNewCampaignModalOpen(true)}
+            onEditCampaign={(cmp) => {
+              setEditingCampaign(cmp);
+              setActiveTab("campaigns");
+            }}
+            onViewMetrics={(campaignId) => {
+              setSelectedAnalyticsId(campaignId);
+              setEditingCampaign(null);
+              setActiveTab("send");
+            }}
+            onDuplicateCampaign={handleDuplicate}
+          />
+        )}
+
         {activeTab === "contacts" && (
           <ContactsManager
             onContactsChanged={() => {

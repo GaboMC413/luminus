@@ -45,7 +45,11 @@ export function CampaignAnalyticsAndSend({
   const [loadingStats, setLoadingStats] = useState(false);
 
   // Chunked batch send state
-  const [preflight, setPreflight] = useState<{ totalEligible: number; pendingCount: number } | null>(null);
+  const [preflight, setPreflight] = useState<{
+    totalEligible: number;
+    pendingCount: number;
+    alreadySentCount?: number;
+  } | null>(null);
   const [isSending, setIsSending] = useState(false);
   const [progress, setProgress] = useState<{
     sent: number;
@@ -112,6 +116,17 @@ export function CampaignAnalyticsAndSend({
     setIsSending(true);
     const startedAt = Date.now();
     const initialRemaining = preflight?.pendingCount ?? 0;
+    const initialTotal = preflight?.totalEligible ?? initialRemaining;
+    const initialSent = preflight?.alreadySentCount ?? 0;
+
+    setProgress({
+      sent: initialSent,
+      failed: 0,
+      total: initialTotal,
+      remaining: initialRemaining,
+      startedAt,
+      initialRemaining,
+    });
 
     try {
       let keepGoing = true;
@@ -119,42 +134,59 @@ export function CampaignAnalyticsAndSend({
         const res = await fetch("/api/admin/email-marketing/send-batch", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ campaignId: selectedId, batchSize: 100, stream: true }),
+          body: JSON.stringify({ campaignId: selectedId, batchSize: 25, stream: true }),
         });
 
         const contentType = res.headers.get("content-type") || "";
-        if (res.ok && res.body && contentType.includes("ndjson")) {
+        if (res.ok && res.body && (contentType.includes("text/event-stream") || contentType.includes("ndjson"))) {
+          const isSse = contentType.includes("text/event-stream");
           const reader = res.body.getReader();
           const decoder = new TextDecoder();
           let buffer = "";
           let batchDone: any = null;
           let streamError: string | null = null;
 
+          const processPayload = (rawJson: string) => {
+            if (!rawJson.trim()) return;
+            const ev = JSON.parse(rawJson);
+            if (ev.type === "progress") {
+              setProgress({
+                sent: ev.sentCount,
+                failed: ev.failedCount,
+                total: ev.totalRecipients,
+                remaining: ev.remaining,
+                lastEmail: ev.lastEmail,
+                lastStatus: ev.lastStatus,
+                startedAt,
+                initialRemaining,
+              });
+            } else if (ev.type === "done") {
+              batchDone = ev;
+            } else if (ev.type === "error") {
+              streamError = ev.error || "Error durante el envío.";
+            }
+          };
+
           while (true) {
             const { value, done } = await reader.read();
             if (done) break;
             buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split("\n");
-            buffer = lines.pop() ?? "";
 
-            for (const line of lines) {
-              if (!line.trim()) continue;
-              const ev = JSON.parse(line);
-              if (ev.type === "progress") {
-                setProgress({
-                  sent: ev.sentCount,
-                  failed: ev.failedCount,
-                  total: ev.totalRecipients,
-                  remaining: ev.remaining,
-                  lastEmail: ev.lastEmail,
-                  lastStatus: ev.lastStatus,
-                  startedAt,
-                  initialRemaining,
-                });
-              } else if (ev.type === "done") {
-                batchDone = ev;
-              } else if (ev.type === "error") {
-                streamError = ev.error || "Error durante el envío del lote.";
+            if (isSse) {
+              const frames = buffer.split(/\r?\n\r?\n/);
+              buffer = frames.pop() ?? "";
+              for (const frame of frames) {
+                for (const line of frame.split(/\r?\n/)) {
+                  if (line.startsWith("data:")) {
+                    processPayload(line.slice(5));
+                  }
+                }
+              }
+            } else {
+              const lines = buffer.split("\n");
+              buffer = lines.pop() ?? "";
+              for (const line of lines) {
+                processPayload(line);
               }
             }
           }
@@ -162,8 +194,8 @@ export function CampaignAnalyticsAndSend({
           if (streamError || !batchDone?.success) {
             notify({
               type: "error",
-              title: "Error en envío por lotes",
-              message: streamError || "Error durante el envío del lote.",
+              title: "Error en envío",
+              message: streamError || "Error durante el envío.",
             });
             break;
           }
@@ -178,6 +210,8 @@ export function CampaignAnalyticsAndSend({
             startedAt,
             initialRemaining,
           }));
+
+          await loadAnalytics();
 
           if (batchDone.status === "COMPLETED" || batchDone.remaining === 0) {
             keepGoing = false;
@@ -247,7 +281,7 @@ export function CampaignAnalyticsAndSend({
               <Send className="w-5 h-5 text-emerald-600" /> Envío Resumible & Métricas Reales
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Los envíos se ejecutan en lotes de 100 al ritmo permitido por AWS SES (~11/s), con pausa y reanudación sin duplicados.
+              Envío en tiempo real al ritmo permitido por AWS SES (~11/s), con pausa y reanudación sin duplicados.
             </p>
           </div>
 
@@ -282,64 +316,69 @@ export function CampaignAnalyticsAndSend({
                 }}
                 className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer"
               >
-                <Pause className="w-3.5 h-3.5" /> Pausar después del lote
+                <Pause className="w-3.5 h-3.5" /> Pausar envío
               </button>
             )}
           </div>
         </div>
 
-        {progress && (
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
-            <div className="flex justify-between font-semibold text-slate-800">
-              <span>Progreso de envío</span>
-              <span>
-                {progress.sent.toLocaleString()} enviados · {progress.failed} fallidos · {progress.remaining.toLocaleString()} pendientes
-              </span>
-            </div>
-            <div className="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-black transition-all duration-300"
-                style={{
-                  width: `${progress.total > 0 ? Math.min(100, Math.round(((progress.total - progress.remaining) / progress.total) * 100)) : 0}%`,
-                }}
-              />
-            </div>
-            {(progress.lastEmail || progress.remaining > 0) && (
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
-                <span className="truncate max-w-md">
-                  {progress.lastEmail ? (
-                    <>
-                      Último:{" "}
-                      <span className="font-mono text-slate-800">{progress.lastEmail}</span>{" "}
-                      <span
-                        className={
-                          progress.lastStatus === "FAILED" ? "text-rose-600 font-semibold" : "text-emerald-700 font-semibold"
-                        }
-                      >
-                        ({progress.lastStatus === "FAILED" ? "error" : "enviado"})
-                      </span>
-                    </>
-                  ) : (
-                    "Iniciando lote..."
-                  )}
+        {progress && (() => {
+          const processedTotal = Math.max(0, progress.total - progress.remaining);
+          const percent = progress.total > 0 ? Math.min(100, Math.round((processedTotal / progress.total) * 100)) : 0;
+          return (
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 font-semibold text-slate-800">
+                <span>
+                  Progreso en tiempo real ({percent}%)
                 </span>
-                {progress.startedAt && progress.initialRemaining && progress.remaining > 0 && (() => {
-                  const elapsedSec = Math.max(1, (Date.now() - progress.startedAt) / 1000);
-                  const processedNow = Math.max(0, progress.initialRemaining - progress.remaining);
-                  if (processedNow < 3) return null;
-                  const rate = processedNow / elapsedSec;
-                  const etaSec = Math.round(progress.remaining / rate);
-                  const etaLabel = etaSec >= 60 ? `${Math.floor(etaSec / 60)}m ${etaSec % 60}s` : `${etaSec}s`;
-                  return (
-                    <span className="tabular-nums text-slate-500">
-                      {rate.toFixed(1)}/s · ~{etaLabel} restante
-                    </span>
-                  );
-                })()}
+                <span className="tabular-nums">
+                  {progress.sent.toLocaleString()} / {progress.total.toLocaleString()} enviados · {progress.failed} fallidos ·{" "}
+                  {progress.remaining.toLocaleString()} pendientes
+                </span>
               </div>
-            )}
-          </div>
-        )}
+              <div className="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-black transition-all duration-150"
+                  style={{ width: `${percent}%` }}
+                />
+              </div>
+              {(progress.lastEmail || progress.remaining > 0) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                  <span className="truncate max-w-md">
+                    {progress.lastEmail ? (
+                      <>
+                        Último:{" "}
+                        <span className="font-mono text-slate-800">{progress.lastEmail}</span>{" "}
+                        <span
+                          className={
+                            progress.lastStatus === "FAILED" ? "text-rose-600 font-semibold" : "text-emerald-700 font-semibold"
+                          }
+                        >
+                          ({progress.lastStatus === "FAILED" ? "error" : "enviado"})
+                        </span>
+                      </>
+                    ) : (
+                      "Conectando con AWS SES..."
+                    )}
+                  </span>
+                  {progress.startedAt && progress.initialRemaining && progress.remaining > 0 && (() => {
+                    const elapsedSec = Math.max(1, (Date.now() - progress.startedAt) / 1000);
+                    const processedNow = Math.max(0, progress.initialRemaining - progress.remaining);
+                    if (processedNow < 2) return null;
+                    const rate = processedNow / elapsedSec;
+                    const etaSec = Math.round(progress.remaining / rate);
+                    const etaLabel = etaSec >= 60 ? `${Math.floor(etaSec / 60)}m ${etaSec % 60}s` : `${etaSec}s`;
+                    return (
+                      <span className="tabular-nums text-slate-500">
+                        {rate.toFixed(1)}/s · ~{etaLabel} restante
+                      </span>
+                    );
+                  })()}
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </div>
 
       {/* Real PostgreSQL KPI Cards */}

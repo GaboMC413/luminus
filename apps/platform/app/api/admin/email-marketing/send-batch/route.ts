@@ -51,9 +51,10 @@ export async function POST(req: Request) {
       const stream = new ReadableStream({
         async start(controller) {
           const emit = (payload: unknown) => {
-            controller.enqueue(encoder.encode(`${JSON.stringify(payload)}\n`));
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
           };
           try {
+            emit({ type: "start" });
             const result = await sendCampaignChunk(body.campaignId, {
               batchSize,
               delayMs,
@@ -65,7 +66,7 @@ export async function POST(req: Request) {
             emit({
               type: "error",
               success: false,
-              error: err?.message || "Error al ejecutar el lote de envío.",
+              error: err?.message || "Error al ejecutar el envío.",
             });
           } finally {
             controller.close();
@@ -75,8 +76,10 @@ export async function POST(req: Request) {
 
       return new Response(stream, {
         headers: {
-          "Content-Type": "application/x-ndjson; charset=utf-8",
+          "Content-Type": "text/event-stream; charset=utf-8",
           "Cache-Control": "no-cache, no-transform",
+          Connection: "keep-alive",
+          "X-Accel-Buffering": "no",
         },
       });
     }

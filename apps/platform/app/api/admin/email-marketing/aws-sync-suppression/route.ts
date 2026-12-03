@@ -13,9 +13,13 @@ export async function POST() {
   try {
     const result = await syncAwsSuppressionListToDb();
     const details = `${result.complaintsCount} por queja/abuso y ${result.bouncesCount} por rebote`;
+    const message =
+      result.syncedCount > 0
+        ? `Actualizados ${result.syncedCount} contacto(s) (${result.createdCount} nuevos, ${result.updatedCount} modificados) de ${result.totalSuppressed} en AWS SES (${details}).`
+        : `Sin cambios nuevos: ${result.totalSuppressed} supresiones verificadas en AWS SES (${details}).`;
     return NextResponse.json({
       success: true,
-      message: `Sincronización completada: ${result.syncedCount} contacto(s) actualizados de ${result.totalSuppressed} en AWS (${details}).`,
+      message,
       result,
     });
   } catch (error) {
