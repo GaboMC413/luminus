@@ -50,8 +50,8 @@ function formatRecordingDate(dateStr?: string | Date | null, timeText?: string |
     const d = parseCalendarDate(dateStr);
     if (!d) return String(dateStr);
 
-    const now = new Date();
-    const sameYear = d.getFullYear() === now.getFullYear();
+    const currentYearGmt3 = new Date(Date.now() - 3 * 60 * 60 * 1000).getUTCFullYear();
+    const sameYear = d.getFullYear() === currentYearGmt3;
     const day = d.getDate();
     const month = MONTH_NAMES_ES[d.getMonth()];
 

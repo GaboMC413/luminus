@@ -30,17 +30,23 @@ function parseCalendarDate(dateStr?: string | Date | null): Date | null {
   return isNaN(d.getTime()) ? null : d;
 }
 
+const MONTH_NAMES_ES = [
+  "Ene", "Feb", "Mar", "Abr", "May", "Jun",
+  "Jul", "Ago", "Sep", "Oct", "Nov", "Dic",
+];
+
+const WEEKDAY_NAMES_ES = [
+  "Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado",
+];
+
 function formatTimelineDate(dateStr?: string | null) {
   if (!dateStr) return { dayMonth: "Próximamente", weekday: "" };
   const d = parseCalendarDate(dateStr);
   if (!d) return { dayMonth: dateStr, weekday: "" };
 
   const day = d.getDate();
-  const monthRaw = d.toLocaleDateString("es-ES", { month: "short" }).replace(".", "");
-  const month = monthRaw.charAt(0).toUpperCase() + monthRaw.slice(1);
-
-  const weekdayRaw = d.toLocaleDateString("es-ES", { weekday: "long" });
-  const weekday = weekdayRaw.charAt(0).toUpperCase() + weekdayRaw.slice(1);
+  const month = MONTH_NAMES_ES[d.getMonth()];
+  const weekday = WEEKDAY_NAMES_ES[d.getDay()];
 
   return {
     dayMonth: `${day} ${month}`,

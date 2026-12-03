@@ -96,10 +96,6 @@ function PlatformContent({ initialData }: { initialData?: InicioInitialData }) {
       setCachedData("/api/events", initialData.events);
       setCachedData("/api/especialistas", initialData.specialists);
       setCachedData("/api/events?type=past", initialData.recordings);
-      if (initialData.currentUserProfile) {
-        setCachedData("/api/profile", { profile: initialData.currentUserProfile });
-      }
-      setCachedData("/api/connections", { contacts: initialData.connections, connections: initialData.connections });
       setCachedData("/api/follows", initialData.follows);
       return;
     }
@@ -672,13 +668,16 @@ function PlatformContent({ initialData }: { initialData?: InicioInitialData }) {
               </div>
             )}
 
-            {!connectionsLoading && followedSpecialists.length > 0 && (
+            {!connectionsLoading && followedSpecialists.some((item: any) => item?.user?.id) && (
               <div className="border-t border-slate-100 pt-3 flex flex-col gap-2">
                 <span className="text-xs font-semibold text-slate-500 font-jakarta">
                   Especialistas que sigo
                 </span>
                 <div className="grid grid-cols-5 gap-2">
-                  {followedSpecialists.slice(0, 10).map((item: any) => (
+                  {followedSpecialists
+                    .filter((item: any) => Boolean(item?.user?.id))
+                    .slice(0, 10)
+                    .map((item: any) => (
                     <div
                       key={item.user.id}
                       onClick={() => router.push(`/perfil/${(item.user as any).slug || item.user.id}?from=inicio`)}

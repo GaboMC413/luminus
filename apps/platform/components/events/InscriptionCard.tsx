@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PlayCircle, Video, ArrowUpRight } from "lucide-react";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -82,6 +83,11 @@ interface InscriptionCardProps {
  * or a clear pending-link state when it is not yet defined.
  */
 export function InscriptionCard({ event }: InscriptionCardProps) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   const eventSlug = event.slug || event.id;
   const detailHref = `/actividades/${eventSlug}`;
   const isPast = isEventPast(event);
@@ -89,7 +95,11 @@ export function InscriptionCard({ event }: InscriptionCardProps) {
   const thumbUrl = resolveCoverThumbnail(event);
   const speakerText = formatSpeakerName(event.speakerName);
 
-  const dt = formatEventDateTime(event.date, event.timeText);
+  const dt = formatEventDateTime(
+    event.date,
+    event.timeText,
+    mounted ? undefined : "America/Argentina/Buenos_Aires"
+  );
   const cleanTime = dt.timeString.replace(/\s*\([^)]*\)/g, "").trim();
   const dateTimeLabel = dt.dayMonth
     ? `${dt.dayMonth} • ${cleanTime}`

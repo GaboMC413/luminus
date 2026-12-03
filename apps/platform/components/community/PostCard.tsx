@@ -36,6 +36,11 @@ export function PostCard({ post, currentUserProfile, onDeletePost, onEditPost, o
   const [newCommentText, setNewCommentText] = useState("");
   const commentTextareaRef = useRef<HTMLTextAreaElement>(null);
   const [imgError, setImgError] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // Edit & Delete & Report Modals state
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -68,7 +73,9 @@ export function PostCard({ post, currentUserProfile, onDeletePost, onEditPost, o
     ? "Cuenta Oficial"
     : post.authorLocation || (post.authorRole && post.authorRole !== "Miembro" ? post.authorRole : "Montevideo, Uruguay");
   const authorSubtitle = formatLocationDisplay(rawLocation);
-  const displayDate = formatPostDate(post.createdAt || post.date);
+  const displayDate = mounted
+    ? formatPostDate(post.createdAt || post.date)
+    : post.date || "";
 
   const hasMedia = Boolean(post.youtubeId || (post.imageUrl && !imgError));
   const { isTruncatable, truncatedText } = useMemo(() => {
@@ -118,7 +125,7 @@ export function PostCard({ post, currentUserProfile, onDeletePost, onEditPost, o
   const isAdmin = Boolean(
     currentUserProfile?.role === "ADMIN" ||
     currentUserProfile?.role === "admin" ||
-    (typeof window !== "undefined" && localStorage.getItem("luminus_user_role") === "ADMIN")
+    (mounted && localStorage.getItem("luminus_user_role") === "ADMIN")
   );
 
   const isAuthorAdmin = Boolean(
@@ -577,7 +584,7 @@ export function PostCard({ post, currentUserProfile, onDeletePost, onEditPost, o
                             <>
                               <span className="text-slate-300 select-none text-[10px]">•</span>
                               <span className="text-xs font-normal text-slate-400 font-sans shrink-0">
-                                {formatPostDate(comment.createdAt || comment.date)}
+                                {mounted ? formatPostDate(comment.createdAt || comment.date) : comment.date || ""}
                               </span>
                             </>
                           )}

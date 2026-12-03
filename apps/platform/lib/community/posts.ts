@@ -7,6 +7,16 @@ const MONTH_NAMES_ES = [
   "jul", "ago", "sep", "oct", "nov", "dic"
 ];
 
+function getLatamDateParts(d: Date): { year: number; month: number; day: number } {
+  // Shift to GMT-3 (America/Argentina/Buenos_Aires & America/Montevideo have no DST)
+  const shifted = new Date(d.getTime() - 3 * 60 * 60 * 1000);
+  return {
+    year: shifted.getUTCFullYear(),
+    month: shifted.getUTCMonth(),
+    day: shifted.getUTCDate(),
+  };
+}
+
 export function formatPostDate(date: Date | string | null): string {
   if (!date) return "";
   const d = typeof date === "string" ? new Date(date) : date;
@@ -38,14 +48,16 @@ export function formatPostDate(date: Date | string | null): string {
     return `Hace ${diffDays} días`;
   }
 
-  const sameYear = d.getFullYear() === now.getFullYear();
-  const day = d.getDate();
-  const month = MONTH_NAMES_ES[d.getMonth()];
+  const dParts = getLatamDateParts(d);
+  const nowParts = getLatamDateParts(now);
+  const sameYear = dParts.year === nowParts.year;
+  const day = dParts.day;
+  const month = MONTH_NAMES_ES[dParts.month];
 
   if (sameYear) {
     return `${day} de ${month}`;
   }
-  return `${day} de ${month} de ${d.getFullYear()}`;
+  return `${day} de ${month} de ${dParts.year}`;
 }
 
 export function serializePost(rawPost: any, currentUserId?: string): PostItem {
