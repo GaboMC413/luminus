@@ -51,14 +51,17 @@ const MONTH_NAMES_ES = [
   "jul", "ago", "sep", "oct", "nov", "dic"
 ];
 
+const WEEKDAY_NAMES_ES = [
+  "Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"
+];
+
 function formatUpcomingDateHeader(dateStr?: string | Date | null, timeText?: string) {
   if (!dateStr) return { tag: "PRÓXIMAMENTE", dateText: "" };
   try {
     const d = parseCalendarDate(dateStr);
     if (!d) return { tag: "PRÓXIMAMENTE", dateText: String(dateStr) };
 
-    const weekdayRaw = d.toLocaleDateString("es-ES", { weekday: "long" });
-    const weekday = weekdayRaw.charAt(0).toUpperCase() + weekdayRaw.slice(1);
+    const weekday = WEEKDAY_NAMES_ES[d.getDay()];
     const day = d.getDate();
     const month = MONTH_NAMES_ES[d.getMonth()];
 
@@ -107,13 +110,16 @@ export function UpcomingEventsCarousel({ events, loading }: UpcomingEventsCarous
   };
 
   const upcomingEvents = React.useMemo(() => {
+    if (!mounted) {
+      return (events || []).filter((event) => event.isUpcoming !== false);
+    }
     const nowMs = Date.now();
     return (events || []).filter((event) => {
       if (event.isUpcoming === false) return false;
       const utcDate = resolveEventUtcDate(event.date, event.timeText);
       return !utcDate || utcDate.getTime() >= nowMs;
     });
-  }, [events]);
+  }, [events, mounted]);
 
   useEffect(() => {
     updateScrollState();

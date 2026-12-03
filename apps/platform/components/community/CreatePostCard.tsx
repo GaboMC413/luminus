@@ -82,7 +82,12 @@ function htmlToMarkdown(html: string): string {
 }
 
 export function CreatePostCard({ currentUserProfile, onAddPost }: CreatePostCardProps) {
+  const [mounted, setMounted] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   const [isYoutubeModalOpen, setIsYoutubeModalOpen] = useState(false);
   const [showTagPills, setShowTagPills] = useState(false);
 
@@ -247,7 +252,7 @@ export function CreatePostCard({ currentUserProfile, onAddPost }: CreatePostCard
   const isAdmin = Boolean(
     currentUserProfile?.role === "ADMIN" ||
     currentUserProfile?.role === "admin" ||
-    (typeof window !== "undefined" && localStorage.getItem("luminus_user_role") === "ADMIN")
+    (mounted && localStorage.getItem("luminus_user_role") === "ADMIN")
   );
 
   const activeCategoryObj = [...INTEREST_CATEGORIES, ...ADMIN_COMMUNITY_CATEGORIES].find(

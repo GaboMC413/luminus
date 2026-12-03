@@ -387,6 +387,7 @@ export async function getLatestCommunityMembers(userId: string, limit = 12) {
     orderBy: { createdAt: "desc" },
     select: {
       id: true,
+      slug: true,
       isGhost: true,
       profile: {
         select: {
@@ -443,6 +444,7 @@ export async function getLatestCommunityMembers(userId: string, limit = 12) {
 
     return {
       id: user.id,
+      slug: user.slug || null,
       name: fullName || "Usuario sin nombre",
       location:
         `${profile.city || ""}, ${profile.country || ""}`.replace(/^,\s*|,\s*$/, "").trim() ||
@@ -469,6 +471,7 @@ export async function getInicioUserSummary(userId: string) {
           lastName: true,
           fullName: true,
           avatarUrl: true,
+          coverUrl: true,
           profession: true,
           city: true,
           country: true,
@@ -485,7 +488,9 @@ export async function getInicioUserSummary(userId: string) {
     first_name: p?.firstName ?? "",
     last_name: p?.lastName ?? "",
     full_name: p?.fullName ?? `${p?.firstName ?? ""} ${p?.lastName ?? ""}`.trim(),
+    profile_picture_url: p?.avatarUrl ?? "",
     avatar_url: p?.avatarUrl ?? "",
+    cover_url: p?.coverUrl ?? "",
     profession: p?.profession ?? "",
     city: p?.city ?? "",
     country: p?.country ?? "",
@@ -582,6 +587,7 @@ export async function getInicioFollowing(userId: string) {
     where: { followerId: userId },
     orderBy: { createdAt: "desc" },
     select: {
+      id: true,
       createdAt: true,
       following: {
         select: {
@@ -610,16 +616,21 @@ export async function getInicioFollowing(userId: string) {
     const u = row.following;
     const p = u.profile;
     const fullName = p?.fullName || `${p?.firstName || ""} ${p?.lastName || ""}`.trim();
+    const createdIso = row.createdAt.toISOString();
     return {
-      id: u.id,
-      slug: u.slug || null,
-      name: fullName || "Usuario sin nombre",
-      avatar: p?.avatarUrl || "",
-      profession: p?.profession || "",
-      location: `${p?.city || ""}, ${p?.country || ""}`.replace(/^,\s*|,\s*$/, "").trim(),
-      isSpecialist: Boolean(u.specialistProfile),
-      specialty: u.specialistProfile?.specialty || u.specialistProfile?.title || "",
-      created_at: row.createdAt.toISOString(),
+      id: row.id,
+      user: {
+        id: u.id,
+        slug: u.slug || null,
+        name: fullName || "Usuario sin nombre",
+        avatar: p?.avatarUrl || "",
+        profession: p?.profession || "",
+        location: `${p?.city || ""}, ${p?.country || ""}`.replace(/^,\s*|,\s*$/, "").trim(),
+        isSpecialist: Boolean(u.specialistProfile),
+        specialty: u.specialistProfile?.specialty || u.specialistProfile?.title || "",
+        created_at: createdIso,
+      },
+      created_at: createdIso,
     };
   });
 }
