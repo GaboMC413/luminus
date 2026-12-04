@@ -44,6 +44,8 @@ export function UserAvatar({
         <img
           src={src as string}
           alt={alt}
+          loading="lazy"
+          decoding="async"
           className="w-full h-full object-cover"
           onError={() => setHasError(true)}
         />

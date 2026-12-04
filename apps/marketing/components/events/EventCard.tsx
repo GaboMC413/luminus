@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { checkIsUpcoming } from "@/lib/events";
+import { checkIsUpcoming } from "@/lib/eventUtils";
 import { formatEventDateTime } from "@/lib/eventDateUtils";
 
 export interface EventItem {

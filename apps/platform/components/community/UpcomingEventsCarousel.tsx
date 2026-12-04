@@ -223,6 +223,8 @@ export function UpcomingEventsCarousel({ events, loading }: UpcomingEventsCarous
                     <img
                       src={thumbUrl}
                       alt={event.title}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover object-center"
                     />
                   </Link>

@@ -312,23 +312,55 @@ export function PlatformNavbar() {
     }
   }, []);
 
-  // Sync real chats on mount and on explicit events (pure event-driven, 0 idle polling)
+  // Sync real chats on mount (deferred off critical hydration path) and on explicit events
   useEffect(() => {
-    loadChats(false);
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    let idleId: number | undefined;
+    let timerId: ReturnType<typeof setTimeout> | undefined;
+
+    if (typeof win.requestIdleCallback === "function") {
+      idleId = win.requestIdleCallback(() => loadChats(false), { timeout: 2000 });
+    } else {
+      timerId = setTimeout(() => loadChats(false), 1200);
+    }
+
     const handleMessagesUpdate = () => loadChats(true);
     window.addEventListener("luminus_messages_update", handleMessagesUpdate);
     return () => {
+      if (idleId !== undefined && typeof win.cancelIdleCallback === "function") {
+        win.cancelIdleCallback(idleId);
+      }
+      if (timerId !== undefined) clearTimeout(timerId);
       window.removeEventListener("luminus_messages_update", handleMessagesUpdate);
     };
   }, [loadChats]);
 
   useEffect(() => {
-    loadNotifications(false);
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    let idleId: number | undefined;
+    let timerId: ReturnType<typeof setTimeout> | undefined;
+
+    if (typeof win.requestIdleCallback === "function") {
+      idleId = win.requestIdleCallback(() => loadNotifications(false), { timeout: 2000 });
+    } else {
+      timerId = setTimeout(() => loadNotifications(false), 1200);
+    }
+
     const handleUpdate = () => {
       loadNotifications(true);
     };
     window.addEventListener("luminus_notifications_update", handleUpdate);
     return () => {
+      if (idleId !== undefined && typeof win.cancelIdleCallback === "function") {
+        win.cancelIdleCallback(idleId);
+      }
+      if (timerId !== undefined) clearTimeout(timerId);
       window.removeEventListener("luminus_notifications_update", handleUpdate);
     };
   }, [loadNotifications]);

@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { EventItem } from "../events/EventCard";
-import { normalizeCategory, checkIsUpcoming } from "@/lib/events";
+import { normalizeCategory, checkIsUpcoming } from "@/lib/eventUtils";
 
 interface SpecialistsInterviewsSectionProps {
   events?: EventItem[];
