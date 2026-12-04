@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { getDbEvents } from "@/lib/events";
-import youtubeVideos from "@/data/youtube_videos.json";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { EventsHero } from "@/components/events/EventsHero";
@@ -44,18 +43,8 @@ export const metadata: Metadata = {
 };
 
 export default async function EntrevistasYEncuentrosPage() {
-  let events: any[] = [];
-
-  // 1. Fetch from PostgreSQL via direct Prisma helper
   const dbEvents = await getDbEvents();
-  if (Array.isArray(dbEvents) && dbEvents.length > 0) {
-    events = dbEvents;
-  }
-
-  // 2. Fallback to bundled JSON if DB returned nothing
-  if (events.length === 0 && Array.isArray(youtubeVideos)) {
-    events = youtubeVideos;
-  }
+  const events = Array.isArray(dbEvents) ? dbEvents : [];
 
   return (
     <main className="w-full min-h-screen bg-white flex flex-col justify-start items-start">
