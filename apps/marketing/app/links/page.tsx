@@ -42,7 +42,7 @@ import { prisma } from "@/lib/db";
 import { getDbEvents } from "@/lib/events";
 
 export const runtime = "nodejs";
-export const revalidate = 300;
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Links | LUMINUS LATAM",
@@ -164,17 +164,23 @@ export default async function LinksPage() {
   let links: { id: string; title: string; url: string; color: string; icon: string | null }[] = [];
   let upcomingEvents: any[] = [];
 
-  try {
-    const [linksRes, eventsRes] = await Promise.all([
-      prisma.marketingLink.findMany({
-        where: { isActive: true },
-        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-        select: { id: true, title: true, url: true, color: true, icon: true },
-      }),
-      getDbEvents({ type: "upcoming" }),
-    ]);
+  const [linksResult, eventsResult] = await Promise.allSettled([
+    prisma.marketingLink.findMany({
+      where: { isActive: true },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+      select: { id: true, title: true, url: true, color: true, icon: true },
+    }),
+    getDbEvents({ type: "upcoming" }),
+  ]);
 
-    links = linksRes;
+  if (linksResult.status === "fulfilled") {
+    links = linksResult.value;
+  } else {
+    console.error("[Marketing /links Error] Failed loading links:", linksResult.reason);
+  }
+
+  if (eventsResult.status === "fulfilled") {
+    const eventsRes = eventsResult.value;
     upcomingEvents = Array.isArray(eventsRes)
       ? [...eventsRes].sort((a, b) => {
           const dA = a.date ? new Date(a.date).getTime() : 0;
@@ -182,8 +188,8 @@ export default async function LinksPage() {
           return dA - dB;
         })
       : [];
-  } catch (error) {
-    console.error("[Marketing /links Error]:", error);
+  } else {
+    console.error("[Marketing /links Error] Failed loading events:", eventsResult.reason);
   }
 
   const nextEvent = upcomingEvents[0] ?? null;
