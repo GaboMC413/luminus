@@ -2,19 +2,35 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { InputField } from "@/components/ui/InputField";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
 import type { TurnstileInstance } from "@marsidev/react-turnstile";
-import { PersonalData } from "@/features/auth/registration/PersonalData";
 import { Step1Intro } from "@/features/especialistas/onboarding/components/Step1Intro";
-import { Step2Profile } from "@/features/especialistas/onboarding/components/Step2Profile";
-import { Step3Sessions } from "@/features/especialistas/onboarding/components/Step3Sessions";
-import { Step4Spaces } from "@/features/especialistas/onboarding/components/Step4Spaces";
-import { Step5Courses } from "@/features/especialistas/onboarding/components/Step5Courses";
-import { OnboardingSuccessModal } from "@/features/especialistas/onboarding/components/OnboardingSuccessModal";
 import { OnboardingSidebar } from "@/features/especialistas/onboarding/components/OnboardingSidebar";
+
+const PersonalData = dynamic(() =>
+  import("@/features/auth/registration/PersonalData").then((m) => m.PersonalData)
+);
+const Step2Profile = dynamic(() =>
+  import("@/features/especialistas/onboarding/components/Step2Profile").then((m) => m.Step2Profile)
+);
+const Step3Sessions = dynamic(() =>
+  import("@/features/especialistas/onboarding/components/Step3Sessions").then((m) => m.Step3Sessions)
+);
+const Step4Spaces = dynamic(() =>
+  import("@/features/especialistas/onboarding/components/Step4Spaces").then((m) => m.Step4Spaces)
+);
+const Step5Courses = dynamic(() =>
+  import("@/features/especialistas/onboarding/components/Step5Courses").then((m) => m.Step5Courses)
+);
+const OnboardingSuccessModal = dynamic(() =>
+  import("@/features/especialistas/onboarding/components/OnboardingSuccessModal").then(
+    (m) => m.OnboardingSuccessModal
+  )
+);
 import { COUNTRIES, Country } from "@/utils/countries";
 import { SocialLink, CourseItem } from "@/features/especialistas/onboarding/types";
 import { uploadResume } from "@/lib/uploadResume";

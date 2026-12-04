@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { HeartHandshake } from "lucide-react";
 
 const SPECIALIST_PILLARS = [
@@ -60,12 +61,12 @@ export function ForSpecialistsSection() {
 
           {/* CTA */}
           <div className="pt-4">
-            <a
-              href="https://luminuslatam.com/especialistas"
+            <Link
+              href="/especialistas"
               className="flex sm:inline-flex items-center justify-center w-full sm:w-auto py-3.5 px-8 text-body-medium font-normal text-white bg-black hover:bg-slate-800 rounded-2xl text-center sm:min-w-[280px] transition-colors"
             >
               Conocer cómo formar parte
-            </a>
+            </Link>
           </div>
 
         </div>

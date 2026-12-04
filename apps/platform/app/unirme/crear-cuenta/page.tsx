@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import AccountCreationView from "@/features/membership/AccountCreationView";
 import { PageLoader } from "@/components/ui/PageLoader";
-import { getCurrentSession } from "@/lib/auth/session";
+import { getSessionUserSnapshot } from "@/lib/auth/session";
 import { redirect } from "next/navigation";
 import { Metadata } from "next";
 
@@ -11,23 +11,14 @@ export const metadata: Metadata = {
 };
 
 export default async function UnirmeCrearCuentaPage() {
-  const session = await getCurrentSession();
-  if (session) {
-    try {
-      const { prisma } = await import("@/lib/db");
-      const user = await prisma.user.findUnique({
-        where: { id: session.userId },
-        select: {
-          profile: { select: { isOnboarded: true } },
-        },
-      });
-
-      // Only redirect if already completely registered and onboarded
-      if (user?.profile?.isOnboarded) {
-        redirect("/inicio");
-      }
-    } catch {
-      // Continue to view
+  try {
+    const snapshot = await getSessionUserSnapshot();
+    if (snapshot?.active && snapshot.onboarded) {
+      redirect("/inicio");
+    }
+  } catch (error: any) {
+    if (error && typeof error === "object" && "digest" in error) {
+      throw error;
     }
   }
 

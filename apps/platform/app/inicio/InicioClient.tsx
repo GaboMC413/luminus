@@ -23,9 +23,22 @@ import { Toast } from "@/components/ui/Toast";
 import { formatLocationDisplay } from "@/utils/locationUtils";
 import {
   getCachedData,
+  getCacheGeneration,
+  isCacheFresh,
   setCachedData,
   fetchWithCache,
 } from "@/lib/clientCache";
+
+const POSTS_CACHE_KEY = "/api/comunidad/posts";
+const MEMBERS_CACHE_KEY = "/api/comunidad?limit=12";
+const EVENTS_CACHE_KEY = "/api/events";
+const SPECIALISTS_CAROUSEL_CACHE_KEY = "/api/especialistas?limit=12";
+const RECORDINGS_CAROUSEL_CACHE_KEY = "/api/events?type=past&limit=8";
+const USER_SUMMARY_CACHE_KEY = "/api/comunidad/user-summary";
+const CONNECTIONS_SUMMARY_CACHE_KEY = "/api/connections:summary";
+const FOLLOWS_CACHE_KEY = "/api/follows";
+
+let inFlightInicioBootstrap: Promise<InicioInitialData | null> | null = null;
 
 export interface InicioInitialData {
   posts: PostItem[];
@@ -55,10 +68,10 @@ function PlatformContent({ initialData }: { initialData?: InicioInitialData }) {
 
   // Feed Posts state (synced with database - only real approved posts)
   const [posts, setPosts] = useState<PostItem[]>(
-    () => initialData?.posts ?? getCachedData<PostItem[]>("/api/comunidad/posts") ?? []
+    () => initialData?.posts ?? getCachedData<PostItem[]>(POSTS_CACHE_KEY) ?? []
   );
   const [postsLoading, setPostsLoading] = useState<boolean>(
-    () => !initialData && !getCachedData<PostItem[]>("/api/comunidad/posts")
+    () => !initialData && !getCachedData<PostItem[]>(POSTS_CACHE_KEY)
   );
   const [toastState, setToastState] = useState<{
     title: string;
@@ -68,14 +81,14 @@ function PlatformContent({ initialData }: { initialData?: InicioInitialData }) {
 
   const fetchPosts = async (force = false) => {
     try {
-      if (!getCachedData<PostItem[]>("/api/comunidad/posts")) {
+      if (!getCachedData<PostItem[]>(POSTS_CACHE_KEY)) {
         setPostsLoading(true);
       }
       const fetchedPosts = await fetchWithCache(
-        "/api/comunidad/posts",
+        POSTS_CACHE_KEY,
         async () => {
-          const res = await fetch("/api/comunidad/posts");
-          if (!res.ok) return getCachedData<PostItem[]>("/api/comunidad/posts") ?? [];
+          const res = await fetch(POSTS_CACHE_KEY);
+          if (!res.ok) return getCachedData<PostItem[]>(POSTS_CACHE_KEY) ?? [];
           const data = await res.json();
           return (data.posts || []) as PostItem[];
         },
@@ -88,19 +101,6 @@ function PlatformContent({ initialData }: { initialData?: InicioInitialData }) {
       setPostsLoading(false);
     }
   };
-
-  useEffect(() => {
-    if (initialData) {
-      setCachedData("/api/comunidad/posts", initialData.posts);
-      setCachedData("/api/comunidad?limit=12", initialData.users);
-      setCachedData("/api/events", initialData.events);
-      setCachedData("/api/especialistas", initialData.specialists);
-      setCachedData("/api/events?type=past", initialData.recordings);
-      setCachedData("/api/follows", initialData.follows);
-      return;
-    }
-    fetchPosts(false);
-  }, [initialData]);
 
   const publicPosts = useMemo(
     () =>
@@ -118,132 +118,75 @@ function PlatformContent({ initialData }: { initialData?: InicioInitialData }) {
 
   // Latest Community Members (for right sidebar and mobile carousel)
   const [users, setUsers] = useState<any[]>(
-    () => initialData?.users ?? getCachedData<any[]>("/api/comunidad?limit=12") ?? []
+    () => initialData?.users ?? getCachedData<any[]>(MEMBERS_CACHE_KEY) ?? []
   );
   const [loading, setLoading] = useState<boolean>(
-    () => !initialData && !getCachedData<any[]>("/api/comunidad?limit=12")
+    () => !initialData && !getCachedData<any[]>(MEMBERS_CACHE_KEY)
   );
 
   // Upcoming Events state (for feed carousel)
   const [events, setEvents] = useState<CommunityEventItem[]>(
-    () => initialData?.events ?? getCachedData<CommunityEventItem[]>("/api/events") ?? []
+    () => initialData?.events ?? getCachedData<CommunityEventItem[]>(EVENTS_CACHE_KEY) ?? []
   );
   const [eventsLoading, setEventsLoading] = useState<boolean>(
-    () => !initialData && !getCachedData<CommunityEventItem[]>("/api/events")
+    () => !initialData && !getCachedData<CommunityEventItem[]>(EVENTS_CACHE_KEY)
   );
 
   // Latest Specialists state (for feed carousel)
   const [specialists, setSpecialists] = useState<SpecialistCarouselItem[]>(
-    () => initialData?.specialists ?? getCachedData<SpecialistCarouselItem[]>("/api/especialistas") ?? []
+    () =>
+      initialData?.specialists ??
+      getCachedData<SpecialistCarouselItem[]>(SPECIALISTS_CAROUSEL_CACHE_KEY) ??
+      getCachedData<SpecialistCarouselItem[]>("/api/especialistas")?.slice(0, 12) ??
+      []
   );
   const [specialistsLoading, setSpecialistsLoading] = useState<boolean>(
-    () => !initialData && !getCachedData<SpecialistCarouselItem[]>("/api/especialistas")
+    () =>
+      !initialData &&
+      !getCachedData<SpecialistCarouselItem[]>(SPECIALISTS_CAROUSEL_CACHE_KEY) &&
+      !getCachedData<SpecialistCarouselItem[]>("/api/especialistas")
   );
 
   // Recent Recordings state (for feed carousel)
   const [recordings, setRecordings] = useState<RecordingItem[]>(
-    () => initialData?.recordings ?? getCachedData<RecordingItem[]>("/api/events?type=past") ?? []
+    () =>
+      initialData?.recordings ??
+      getCachedData<RecordingItem[]>(RECORDINGS_CAROUSEL_CACHE_KEY) ??
+      getCachedData<RecordingItem[]>("/api/events?type=past")?.slice(0, 8) ??
+      []
   );
   const [recordingsLoading, setRecordingsLoading] = useState<boolean>(
-    () => !initialData && !getCachedData<RecordingItem[]>("/api/events?type=past")
+    () =>
+      !initialData &&
+      !getCachedData<RecordingItem[]>(RECORDINGS_CAROUSEL_CACHE_KEY) &&
+      !getCachedData<RecordingItem[]>("/api/events?type=past")
   );
 
   // User Profile & Connections state
   const [currentUserProfile, setCurrentUserProfile] = useState<any>(
-    () => initialData?.currentUserProfile ?? getCachedData<any>("/api/profile")?.profile ?? null
+    () =>
+      initialData?.currentUserProfile ??
+      getCachedData<any>("/api/profile")?.profile ??
+      getCachedData<any>(USER_SUMMARY_CACHE_KEY) ??
+      null
   );
   const [profileImgError, setProfileImgError] = useState(false);
   const [userConnections, setUserConnections] = useState<any[]>(() => {
     if (initialData) return initialData.connections;
-    const cached = getCachedData<any>("/api/connections");
-    return cached ? cached.contacts || cached.connections || [] : [];
+    const fullCached = getCachedData<any>("/api/connections");
+    if (fullCached) return fullCached.contacts || fullCached.connections || [];
+    return getCachedData<any[]>(CONNECTIONS_SUMMARY_CACHE_KEY) ?? [];
   });
   const [followedSpecialists, setFollowedSpecialists] = useState<any[]>(
-    () => initialData?.follows ?? getCachedData<any[]>("/api/follows") ?? []
+    () => initialData?.follows ?? getCachedData<any[]>(FOLLOWS_CACHE_KEY) ?? []
   );
   const [connectionsLoading, setConnectionsLoading] = useState<boolean>(
-    () => !initialData && !getCachedData<any>("/api/connections") && !getCachedData<any[]>("/api/follows")
+    () =>
+      !initialData &&
+      !getCachedData<any>("/api/connections") &&
+      !getCachedData<any[]>(CONNECTIONS_SUMMARY_CACHE_KEY) &&
+      !getCachedData<any[]>(FOLLOWS_CACHE_KEY)
   );
-
-  // Load Current User Profile
-  useEffect(() => {
-    if (initialData) return;
-    async function loadCurrentUser() {
-      try {
-        const data = await fetchWithCache(
-          "/api/profile",
-          async () => {
-            const res = await fetch("/api/profile");
-            if (res.status === 401 || res.status === 403) {
-              router.replace("/auth/iniciar-sesion");
-              return null;
-            }
-            if (!res.ok) return getCachedData<any>("/api/profile") ?? null;
-            return res.json();
-          },
-          { ttlMs: 120_000 }
-        );
-        if (data?.profile) {
-          setCurrentUserProfile(data.profile);
-        }
-      } catch (err) {
-        console.error("Error loading current user profile:", err);
-      }
-    }
-    loadCurrentUser();
-  }, [router, initialData]);
-
-  // Load Connections & Followed Specialists
-  useEffect(() => {
-    if (initialData) return;
-    async function loadConnections() {
-      try {
-        if (!getCachedData<any>("/api/connections")) {
-          setConnectionsLoading(true);
-        }
-        const [connData, followData] = await Promise.all([
-          fetchWithCache(
-            "/api/connections",
-            async () => {
-              const connRes = await fetch("/api/connections");
-              if (connRes.status === 401 || connRes.status === 403) {
-                router.replace("/auth/iniciar-sesion");
-                return null;
-              }
-              if (!connRes.ok) return getCachedData<any>("/api/connections") ?? null;
-              return connRes.json();
-            },
-            { ttlMs: 60_000 }
-          ),
-          fetchWithCache(
-            "/api/follows",
-            async () => {
-              const followRes = await fetch("/api/follows");
-              if (followRes.status === 401 || followRes.status === 403) {
-                router.replace("/auth/iniciar-sesion");
-                return [];
-              }
-              if (!followRes.ok) return getCachedData<any[]>("/api/follows") ?? [];
-              const parsed = await followRes.json();
-              return parsed.following || [];
-            },
-            { ttlMs: 60_000 }
-          ),
-        ]);
-        if (connData) {
-          setUserConnections(connData.contacts || connData.connections || []);
-        }
-        if (followData) {
-          setFollowedSpecialists(followData);
-        }
-      } catch (err) {
-        console.error("Error loading user connections:", err);
-      } finally {
-        setConnectionsLoading(false);
-      }
-    }
-    loadConnections();
-  }, [router, initialData]);
 
   // Active Mutual Contacts (deduplicated by user.id)
   const activeConnections = useMemo(() => {
@@ -262,94 +205,97 @@ function PlatformContent({ initialData }: { initialData?: InicioInitialData }) {
     });
   }, [userConnections]);
 
-
-  // Fetch Latest 10 Members for right sidebar and mobile carousel
   useEffect(() => {
-    if (initialData) return;
-    async function fetchLatestMembers() {
+    if (initialData) {
+      setCachedData(POSTS_CACHE_KEY, initialData.posts);
+      setCachedData(MEMBERS_CACHE_KEY, initialData.users);
+      setCachedData(EVENTS_CACHE_KEY, initialData.events);
+      setCachedData(SPECIALISTS_CAROUSEL_CACHE_KEY, initialData.specialists);
+      setCachedData(RECORDINGS_CAROUSEL_CACHE_KEY, initialData.recordings);
+      if (initialData.currentUserProfile) {
+        setCachedData(USER_SUMMARY_CACHE_KEY, initialData.currentUserProfile);
+      }
+      setCachedData(CONNECTIONS_SUMMARY_CACHE_KEY, initialData.connections);
+      setCachedData(FOLLOWS_CACHE_KEY, initialData.follows);
+      return;
+    }
+
+    const allSlicesFresh =
+      isCacheFresh(POSTS_CACHE_KEY) &&
+      isCacheFresh(MEMBERS_CACHE_KEY) &&
+      isCacheFresh(EVENTS_CACHE_KEY) &&
+      (isCacheFresh(SPECIALISTS_CAROUSEL_CACHE_KEY) || isCacheFresh("/api/especialistas")) &&
+      (isCacheFresh(RECORDINGS_CAROUSEL_CACHE_KEY) || isCacheFresh("/api/events?type=past")) &&
+      (isCacheFresh(USER_SUMMARY_CACHE_KEY) || isCacheFresh("/api/profile", 120_000)) &&
+      (isCacheFresh(CONNECTIONS_SUMMARY_CACHE_KEY) || isCacheFresh("/api/connections")) &&
+      isCacheFresh(FOLLOWS_CACHE_KEY);
+
+    if (allSlicesFresh) {
+      return;
+    }
+
+    let cancelled = false;
+    const requestGen = getCacheGeneration();
+
+    async function loadInicioBootstrap() {
       try {
-        if (!getCachedData<any[]>("/api/comunidad?limit=12")) {
-          setLoading(true);
-        }
-        const members = await fetchWithCache(
-          "/api/comunidad?limit=12",
-          async () => {
-            const res = await fetch("/api/comunidad?limit=12");
+        if (!inFlightInicioBootstrap) {
+          inFlightInicioBootstrap = (async () => {
+            const res = await fetch("/api/inicio");
             if (res.status === 401 || res.status === 403) {
-              router.replace("/auth/iniciar-sesion");
-              return [];
+              router.replace("/iniciar-sesion");
+              return null;
             }
-            if (!res.ok) return getCachedData<any[]>("/api/comunidad?limit=12") ?? [];
-            const data = await res.json();
-            return data.users || [];
-          },
-          { ttlMs: 60_000 }
-        );
-        setUsers(members);
-      } catch (err: any) {
-        console.error("Error al cargar miembros de la comunidad:", err);
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchLatestMembers();
-  }, [router, initialData]);
+            if (!res.ok) return null;
+            return (await res.json()) as InicioInitialData;
+          })().finally(() => {
+            inFlightInicioBootstrap = null;
+          });
+        }
 
-  // Fetch Upcoming Events, Latest Specialists, and Recent Recordings for feed carousels
-  useEffect(() => {
-    if (initialData) return;
-    async function fetchFeedCarousels() {
-      try {
-        if (!getCachedData<CommunityEventItem[]>("/api/events")) setEventsLoading(true);
-        if (!getCachedData<SpecialistCarouselItem[]>("/api/especialistas")) setSpecialistsLoading(true);
-        if (!getCachedData<RecordingItem[]>("/api/events?type=past")) setRecordingsLoading(true);
+        const data = await inFlightInicioBootstrap;
+        if (!data || cancelled || requestGen !== getCacheGeneration()) return;
 
-        const [upcoming, fetchedSpecialists, pastRecordings] = await Promise.all([
-          fetchWithCache(
-            "/api/events",
-            async () => {
-              const res = await fetch("/api/events");
-              if (!res.ok) return getCachedData<CommunityEventItem[]>("/api/events") ?? [];
-              const data = await res.json();
-              return (data.events || []) as CommunityEventItem[];
-            },
-            { ttlMs: 60_000 }
-          ),
-          fetchWithCache(
-            "/api/especialistas",
-            async () => {
-              const res = await fetch("/api/especialistas");
-              if (!res.ok) return getCachedData<SpecialistCarouselItem[]>("/api/especialistas") ?? [];
-              const data = await res.json();
-              return (data.specialists || []) as SpecialistCarouselItem[];
-            },
-            { ttlMs: 60_000 }
-          ),
-          fetchWithCache(
-            "/api/events?type=past",
-            async () => {
-              const res = await fetch("/api/events?type=past");
-              if (!res.ok) return getCachedData<RecordingItem[]>("/api/events?type=past") ?? [];
-              const data = await res.json();
-              return (data.events || []) as RecordingItem[];
-            },
-            { ttlMs: 60_000 }
-          ),
-        ]);
+        setCachedData(POSTS_CACHE_KEY, data.posts || []);
+        setCachedData(MEMBERS_CACHE_KEY, data.users || []);
+        setCachedData(EVENTS_CACHE_KEY, data.events || []);
+        setCachedData(SPECIALISTS_CAROUSEL_CACHE_KEY, data.specialists || []);
+        setCachedData(RECORDINGS_CAROUSEL_CACHE_KEY, data.recordings || []);
+        if (data.currentUserProfile) {
+          setCachedData(USER_SUMMARY_CACHE_KEY, data.currentUserProfile);
+        }
+        setCachedData(CONNECTIONS_SUMMARY_CACHE_KEY, data.connections || []);
+        setCachedData(FOLLOWS_CACHE_KEY, data.follows || []);
 
-        setEvents(upcoming);
-        setSpecialists(fetchedSpecialists);
-        setRecordings(pastRecordings);
+        setPosts(data.posts || []);
+        setUsers(data.users || []);
+        setEvents(data.events || []);
+        setSpecialists(data.specialists || []);
+        setRecordings(data.recordings || []);
+        if (data.currentUserProfile) {
+          setCurrentUserProfile((prev: any) => prev ?? data.currentUserProfile);
+        }
+        setUserConnections(data.connections || []);
+        setFollowedSpecialists(data.follows || []);
       } catch (err) {
-        console.error("Error al cargar carruseles de la comunidad:", err);
+        console.error("Error loading /api/inicio:", err);
       } finally {
-        setEventsLoading(false);
-        setSpecialistsLoading(false);
-        setRecordingsLoading(false);
+        if (!cancelled) {
+          setPostsLoading(false);
+          setLoading(false);
+          setEventsLoading(false);
+          setSpecialistsLoading(false);
+          setRecordingsLoading(false);
+          setConnectionsLoading(false);
+        }
       }
     }
-    fetchFeedCarousels();
-  }, [initialData]);
+
+    loadInicioBootstrap();
+    return () => {
+      cancelled = true;
+    };
+  }, [router, initialData]);
 
   const handleAddPost = async (newPost: PostItem) => {
     try {

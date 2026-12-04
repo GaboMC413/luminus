@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
 import { ChevronDown, Sparkles, ArrowRight } from "lucide-react";
+import { PlatformLink } from "@/components/ui/PlatformLink";
 
 interface FAQItem {
   id: string;
@@ -368,12 +369,12 @@ export default function FAQClient() {
               Enviar mensaje de contacto
               <ArrowRight className="ml-2 h-4 w-4" />
             </Link>
-            <a
+            <PlatformLink
               href="https://app.luminuslatam.com/unirme"
               className="w-full sm:w-auto inline-flex items-center justify-center rounded-full bg-white border border-slate-250 py-3.5 px-8 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-all duration-200 shadow-soft"
             >
               Unirme a LUMINUS
-            </a>
+            </PlatformLink>
           </div>
         </div>
 
