@@ -1,5 +1,4 @@
 import { getDbEvents } from "@/lib/events";
-import youtubeVideos from "@/data/youtube_videos.json";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { Hero } from "@/components/home/Hero";
@@ -49,32 +48,8 @@ export const metadata: Metadata = {
 };
 
 export default async function Home() {
-  let dbEvents: any[] = [];
-  const jsonEvents: any[] = Array.isArray(youtubeVideos) ? youtubeVideos : [];
-
-  // 1. Fetch from DB
   const rawDb = await getDbEvents();
-  if (Array.isArray(rawDb) && rawDb.length > 0) {
-    dbEvents = rawDb;
-  }
-
-  // Deduplicate: DB events take priority over jsonEvents
-  const dbKeys = new Set<string>();
-  dbEvents.forEach((item) => {
-    const youtubeId = item.youtubeId || item.youtube_id;
-    if (youtubeId) dbKeys.add(youtubeId);
-    if (item.slug) dbKeys.add(item.slug);
-    if (item.title) dbKeys.add(item.title.trim().toLowerCase());
-  });
-
-  const filteredJsonEvents = jsonEvents.filter((item) => {
-    if (item.youtube_id && dbKeys.has(item.youtube_id)) return false;
-    if (item.slug && dbKeys.has(item.slug)) return false;
-    if (item.title && dbKeys.has(item.title.trim().toLowerCase())) return false;
-    return true;
-  });
-
-  const events = [...dbEvents, ...filteredJsonEvents];
+  const events = Array.isArray(rawDb) ? rawDb : [];
 
   return (
     <div className="w-full min-h-screen bg-white text-slate-900 font-sans flex flex-col antialiased">
