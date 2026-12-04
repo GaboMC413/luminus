@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
+import { PlatformLink } from "@/components/ui/PlatformLink";
 
 export function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -138,18 +139,18 @@ export function Navbar() {
         {/* Right: Auth Buttons + Mobile Hamburger Toggle grouped together */}
         <div className="flex items-center gap-3">
           <div className="hidden sm:flex items-center gap-2.5 md:gap-3">
-            <a
-              href="https://app.luminuslatam.com/auth/iniciar-sesion"
-              className="px-5 lg:px-6 py-2 text-sm font-normal text-black border border-black rounded-xl hover:bg-slate-50 transition-colors text-center whitespace-nowrap"
+            <PlatformLink
+              href="https://app.luminuslatam.com/iniciar-sesion"
+              className="px-5 lg:px-6 py-2 text-sm font-normal text-black border border-black rounded-xl hover:bg-slate-50 transition-colors text-center whitespace-nowrap inline-flex items-center justify-center"
             >
               Iniciar Sesión
-            </a>
-            <a
+            </PlatformLink>
+            <PlatformLink
               href="https://app.luminuslatam.com/unirme"
-              className="px-5 lg:px-6 py-2 text-sm font-normal text-white bg-black hover:bg-slate-800 rounded-xl transition-colors text-center whitespace-nowrap"
+              className="px-5 lg:px-6 py-2 text-sm font-normal text-white bg-black hover:bg-slate-800 rounded-xl transition-colors text-center whitespace-nowrap inline-flex items-center justify-center"
             >
               Unirme
-            </a>
+            </PlatformLink>
           </div>
 
           <button
@@ -253,18 +254,18 @@ export function Navbar() {
 
           {/* Large Mobile CTA Buttons */}
           <div className="pt-6 flex flex-col gap-3.5 mt-auto">
-            <a
-              href="https://app.luminuslatam.com/auth/iniciar-sesion"
+            <PlatformLink
+              href="https://app.luminuslatam.com/iniciar-sesion"
               className="w-full h-12 text-center text-base font-normal text-black border border-black rounded-2xl hover:bg-slate-50 transition-colors flex items-center justify-center cursor-pointer"
             >
               Iniciar Sesión
-            </a>
-            <a
+            </PlatformLink>
+            <PlatformLink
               href="https://app.luminuslatam.com/unirme"
               className="w-full h-12 text-center text-base font-normal text-white bg-black hover:bg-slate-800 rounded-2xl transition-colors flex items-center justify-center shadow-sm cursor-pointer"
             >
               Unirme
-            </a>
+            </PlatformLink>
           </div>
         </div>
       )}

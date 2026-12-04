@@ -157,6 +157,10 @@ export function invalidateClientCache(keyOrPrefixes?: string | string[]): void {
   }
 }
 
+export function getCacheGeneration(): number {
+  return cacheGeneration;
+}
+
 export function clearAllClientCache(): void {
   cacheGeneration += 1;
   memoryCache.clear();

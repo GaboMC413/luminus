@@ -1,17 +1,31 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 
 export default function MembershipChoiceView() {
   const router = useRouter();
   const [billingCycle, setBillingCycle] = useState<"annual" | "monthly">("monthly");
+  const [selectingPlan, setSelectingPlan] = useState<"membership" | "free" | null>(null);
 
   const isAnnual = billingCycle === "annual";
 
+  useEffect(() => {
+    router.prefetch("/unirme/crear-cuenta?plan=free");
+    router.prefetch("/unirme/crear-cuenta?plan=membership&billing=monthly");
+    router.prefetch("/unirme/crear-cuenta?plan=membership&billing=annual");
+
+    const reset = () => setSelectingPlan(null);
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, [router]);
+
   const handleSelectPlan = (plan: "membership" | "free") => {
+    if (selectingPlan) return;
+    setSelectingPlan(plan);
     if (plan === "free") {
       router.push("/unirme/crear-cuenta?plan=free");
     } else {
@@ -132,16 +146,28 @@ export default function MembershipChoiceView() {
                 <Button
                   type="button"
                   variant="primary"
+                  disabled={selectingPlan !== null}
                   onClick={() => handleSelectPlan("membership")}
+                  className="gap-2"
                 >
-                  {isAnnual ? "Ser Mecenas por USD 45/año" : "Ser Mecenas por USD 5/mes"}
+                  {selectingPlan === "membership" && (
+                    <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                  )}
+                  <span>
+                    {isAnnual ? "Ser Mecenas por USD 45/año" : "Ser Mecenas por USD 5/mes"}
+                  </span>
                 </Button>
                 <Button
                   type="button"
                   variant="secondary"
+                  disabled={selectingPlan !== null}
                   onClick={() => handleSelectPlan("free")}
+                  className="gap-2"
                 >
-                  Unirme gratis por ahora
+                  {selectingPlan === "free" && (
+                    <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                  )}
+                  <span>Unirme gratis por ahora</span>
                 </Button>
               </div>
             </div>

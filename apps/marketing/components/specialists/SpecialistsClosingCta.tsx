@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import { PlatformLink } from "@/components/ui/PlatformLink";
 
 export function SpecialistsClosingCta() {
   return (
@@ -17,12 +17,12 @@ export function SpecialistsClosingCta() {
             </p>
           </div>
           <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-4 sm:gap-6 pt-2 w-full">
-            <a
-              href="https://app.luminuslatam.com/auth/registrarse/especialista"
+            <PlatformLink
+              href="https://app.luminuslatam.com/unirme/especialista"
               className="flex sm:inline-flex items-center justify-center py-3.5 px-8 text-base font-normal text-slate-950 bg-white hover:bg-slate-100 rounded-2xl text-center w-full sm:w-auto sm:min-w-[240px] transition-colors"
             >
               Registrarme como Especialista
-            </a>
+            </PlatformLink>
           </div>
         </div>
 

@@ -39,6 +39,26 @@ const nextConfig = {
   async redirects() {
     return [
       {
+        source: '/auth/iniciar-sesion',
+        destination: '/iniciar-sesion',
+        permanent: true,
+      },
+      {
+        source: '/auth/registrarse',
+        destination: '/unirme',
+        permanent: true,
+      },
+      {
+        source: '/auth/registrarse/especialista',
+        destination: '/unirme/especialista',
+        permanent: true,
+      },
+      {
+        source: '/auth/crear-cuenta',
+        destination: '/unirme/crear-cuenta',
+        permanent: true,
+      },
+      {
         source: '/comunidad',
         destination: '/inicio',
         permanent: true,

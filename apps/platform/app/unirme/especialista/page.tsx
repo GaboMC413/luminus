@@ -1,5 +1,5 @@
 import SpecialistSignUpWizard from "@/features/auth/SpecialistSignUpWizard";
-import { getCurrentSession } from "@/lib/auth/session";
+import { getSessionUserSnapshot } from "@/lib/auth/session";
 import { redirect } from "next/navigation";
 import { Metadata } from "next";
 
@@ -9,27 +9,14 @@ export const metadata: Metadata = {
 };
 
 export default async function UnirmeEspecialistaPage() {
-  const session = await getCurrentSession();
-  if (session) {
-    const { prisma } = await import("@/lib/db");
-    const user = await prisma.user.findUnique({
-      where: { id: session.userId },
-      select: {
-        status: true,
-        profile: { select: { isOnboarded: true } },
-        specialistProfile: { select: { userId: true } },
-        specialistPostulations: { select: { id: true }, take: 1 },
-      },
-    });
-
-    const alreadyOnboardedOrApplied =
-      user?.status === "active" &&
-      (Boolean(user.profile?.isOnboarded) ||
-        Boolean(user.specialistProfile) ||
-        user.specialistPostulations.length > 0);
-
-    if (alreadyOnboardedOrApplied) {
+  try {
+    const snapshot = await getSessionUserSnapshot();
+    if (snapshot?.active && (snapshot.onboarded || snapshot.hasSpecialistFlow)) {
       redirect("/especialistas/unirme");
+    }
+  } catch (error: any) {
+    if (error && typeof error === "object" && "digest" in error) {
+      throw error;
     }
   }
 

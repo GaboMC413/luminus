@@ -55,6 +55,8 @@ export default function RootLayout({
   return (
     <html lang="es" className={`${jakarta.variable} font-sans scroll-smooth`}>
       <head>
+        <link rel="preconnect" href="https://app.luminuslatam.com" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://app.luminuslatam.com" />
         <MetaPixel />
       </head>
       <body className="bg-white text-slate-900 antialiased selection:bg-slate-900 selection:text-white min-h-screen flex flex-col">

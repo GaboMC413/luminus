@@ -174,63 +174,24 @@ export async function clearSessionCookie() {
   }
 }
 
-export const getCurrentSession = cache(async (): Promise<SessionPayload | null> => {
-  const cookieStore = await cookies();
-  const session = readSessionToken(cookieStore.get(SESSION_COOKIE_NAME)?.value);
-  if (!session) return null;
+export type SessionUserSnapshot = {
+  userId: string;
+  email: string;
+  role: "USER" | "ADMIN";
+  exp: number;
+  active: boolean;
+  onboarded: boolean;
+  hasSpecialistFlow: boolean;
+};
 
-  if (!process.env.DATABASE_URL) {
-    return session;
-  }
-
-  try {
-    const user = await withServerCache(
-      `active-user:${session.userId}`,
-      async () => {
-        const { prisma } = await import("@/lib/db");
-        return prisma.user.findUnique({
-          where: { id: session.userId },
-          select: {
-            id: true,
-            email: true,
-            role: true,
-            status: true,
-          },
-        });
-      },
-      { ttlMs: 30_000, tags: [`user-session:${session.userId}`] }
-    );
-
-    if (!user || user.status !== "active") {
-      invalidateUserSessionCache(session.userId);
-      await clearSessionCookie();
-      return null;
-    }
-
-    return {
-      ...session,
-      email: user.email || session.email,
-      role: user.role as "USER" | "ADMIN",
-    };
-  } catch {
-    return null;
-  }
-});
-
-export async function getCurrentActiveUser() {
-  const session = await getCurrentSession();
-  if (!session) return null;
-
-  return {
-    ...session,
-    status: "active" as const,
-  };
-}
-
-const checkOnboardedForUser = cache(
-  async (userId: string, fallbackEmail: string, fallbackRole: "USER" | "ADMIN") => {
-    return withServerCache(
-      `onboarded-user:${userId}`,
+const loadUserSnapshot = cache(
+  async (
+    userId: string,
+    fallbackEmail: string,
+    fallbackRole: "USER" | "ADMIN"
+  ): Promise<Omit<SessionUserSnapshot, "userId" | "exp">> => {
+    const snapshot = await withServerCache(
+      `user-session-snapshot:${userId}`,
       async () => {
         const { prisma } = await import("@/lib/db");
         const user = await prisma.user.findUnique({
@@ -247,33 +208,105 @@ const checkOnboardedForUser = cache(
         });
 
         if (!user || user.status !== "active") {
-          return { active: false, onboarded: false, email: fallbackEmail, role: fallbackRole };
+          return {
+            active: false,
+            onboarded: false,
+            hasSpecialistFlow: false,
+            email: fallbackEmail,
+            role: fallbackRole,
+          };
         }
 
-        let onboarded = !!user.profile?.isOnboarded;
+        const hasSpecialistFlow =
+          Boolean(user.specialistProfile) || user.specialistPostulations.length > 0;
+        let onboarded = Boolean(user.profile?.isOnboarded);
 
-        if (!onboarded) {
-          if (user.specialistProfile || user.specialistPostulations.length > 0) {
-            await prisma.userProfile.upsert({
-              where: { userId },
-              create: { userId, isOnboarded: true },
-              update: { isOnboarded: true },
-            });
-            onboarded = true;
-          }
+        if (!onboarded && hasSpecialistFlow) {
+          await prisma.userProfile.upsert({
+            where: { userId },
+            create: { userId, isOnboarded: true },
+            update: { isOnboarded: true },
+          });
+          onboarded = true;
         }
 
         return {
           active: true,
           onboarded,
+          hasSpecialistFlow,
           email: user.email || fallbackEmail,
           role: user.role as "USER" | "ADMIN",
         };
       },
       { ttlMs: 30_000, tags: [`user-session:${userId}`] }
     );
+
+    if (!snapshot.active || !snapshot.onboarded) {
+      // Do not keep inactive or un-onboarded state cached so onboarding completion reflects immediately
+      invalidateUserSessionCache(userId);
+    }
+
+    return snapshot;
   }
 );
+
+export const getSessionUserSnapshot = cache(async (): Promise<SessionUserSnapshot | null> => {
+  const cookieStore = await cookies();
+  const rawSession = readSessionToken(cookieStore.get(SESSION_COOKIE_NAME)?.value);
+  if (!rawSession) return null;
+
+  if (!process.env.DATABASE_URL) {
+    return {
+      ...rawSession,
+      active: true,
+      onboarded: true,
+      hasSpecialistFlow: false,
+    };
+  }
+
+  const snapshot = await loadUserSnapshot(
+    rawSession.userId,
+    rawSession.email,
+    rawSession.role
+  );
+
+  return {
+    userId: rawSession.userId,
+    exp: rawSession.exp,
+    ...snapshot,
+  };
+});
+
+export const getCurrentSession = cache(async (): Promise<SessionPayload | null> => {
+  try {
+    const snapshot = await getSessionUserSnapshot();
+    if (!snapshot) return null;
+
+    if (!snapshot.active) {
+      await clearSessionCookie();
+      return null;
+    }
+
+    return {
+      userId: snapshot.userId,
+      email: snapshot.email,
+      role: snapshot.role,
+      exp: snapshot.exp,
+    };
+  } catch {
+    return null;
+  }
+});
+
+export async function getCurrentActiveUser() {
+  const session = await getCurrentSession();
+  if (!session) return null;
+
+  return {
+    ...session,
+    status: "active" as const,
+  };
+}
 
 export async function assertOnboarded(redirectToPath?: string) {
   const cookieStore = await cookies();
@@ -288,14 +321,13 @@ export async function assertOnboarded(redirectToPath?: string) {
   let isOnboarded = false;
   let session: SessionPayload = rawSession;
   try {
-    const checkResult = await checkOnboardedForUser(
+    const checkResult = await loadUserSnapshot(
       rawSession.userId,
       rawSession.email,
       rawSession.role
     );
 
     if (!checkResult.active) {
-      invalidateUserSessionCache(rawSession.userId);
       const loginTarget = redirectToPath
         ? `/iniciar-sesion?redirect=${encodeURIComponent(redirectToPath)}`
         : "/iniciar-sesion";
@@ -309,10 +341,6 @@ export async function assertOnboarded(redirectToPath?: string) {
     };
 
     isOnboarded = checkResult.onboarded;
-    if (!isOnboarded) {
-      // Do not keep un-onboarded state cached so completing onboarding reflects immediately
-      invalidateUserSessionCache(rawSession.userId);
-    }
   } catch (error: any) {
     if (error && typeof error === "object" && "digest" in error) {
       throw error;
@@ -331,29 +359,20 @@ export async function assertOnboarded(redirectToPath?: string) {
 }
 
 export async function redirectIfAuthenticated() {
-  const session = await getCurrentSession();
-  if (!session) return;
-
-  let destination: string | null = null;
   try {
-    const { prisma } = await import("@/lib/db");
-    const user = await prisma.user.findUnique({
-      where: { id: session.userId },
-      select: {
-        id: true,
-        status: true,
-        profile: { select: { isOnboarded: true } },
-      },
-    });
-
-    if (user && user.status === "active") {
-      destination = user.profile?.isOnboarded ? "/inicio" : "/unirme/perfil";
+    const snapshot = await getSessionUserSnapshot();
+    if (!snapshot || !snapshot.active) {
+      if (snapshot && !snapshot.active) {
+        await clearSessionCookie();
+      }
+      return;
     }
-  } catch (error) {
-    console.error("Database check failed in redirectIfAuthenticated:", error);
-  }
 
-  if (destination) {
-    redirect(destination);
+    redirect(snapshot.onboarded ? "/inicio" : "/unirme/perfil");
+  } catch (error: any) {
+    if (error && typeof error === "object" && "digest" in error) {
+      throw error;
+    }
+    console.error("Database check failed in redirectIfAuthenticated:", error);
   }
 }
