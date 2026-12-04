@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { EventCard, EventItem } from "./EventCard";
-import { normalizeCategory } from "@/lib/events";
+import { normalizeCategory } from "@/lib/eventUtils";
 
 interface RecordingsGridProps {
   events: EventItem[];
