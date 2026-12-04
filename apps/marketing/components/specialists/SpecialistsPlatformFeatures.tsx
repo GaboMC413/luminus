@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { PlatformLink } from "@/components/ui/PlatformLink";
 
 const PLATFORM_FEATURES = [
   {
@@ -13,13 +14,13 @@ const PLATFORM_FEATURES = [
   },
   {
     icon: "groups",
-    title: "Crea grupos temáticos",
+    title: "Crea grupos temÃ¡ticos",
     desc: "Abre espacios para compartir experiencias y recursos.",
   },
   {
     icon: "chair",
     title: "Suma tu espacio a la red",
-    desc: "Publica tu consultorio, clínica o espacio de bienestar.",
+    desc: "Publica tu consultorio, clÃ­nica o espacio de bienestar.",
   },
   {
     icon: "books_movies_and_music",
@@ -29,7 +30,7 @@ const PLATFORM_FEATURES = [
   {
     icon: "mic",
     title: "Participa en entrevistas",
-    desc: "Comparte tu mirada profesional y amplía tu visibilidad.",
+    desc: "Comparte tu mirada profesional y amplÃ­a tu visibilidad.",
   },
 ];
 
@@ -42,7 +43,7 @@ export function SpecialistsPlatformFeatures() {
         <div className="w-full lg:w-[40%] xl:w-[38%] min-h-[360px] lg:min-h-[640px] relative bg-luminus-magenta-light">
           <Image
             src="/Photos/Tres personas de pie sonriendo.png"
-            alt="Herramientas para desarrollar tu práctica LUMINUS"
+            alt="Herramientas para desarrollar tu prÃ¡ctica LUMINUS"
             fill
             className="object-cover"
             sizes="(max-width: 1024px) 100vw, 40vw"
@@ -55,7 +56,7 @@ export function SpecialistsPlatformFeatures() {
 
           <div className="flex flex-col gap-3">
             <h2 className="text-3xl sm:text-4xl lg:text-heading-3 font-normal tracking-tight text-white">
-              Herramientas para desarrollar tu práctica
+              Herramientas para desarrollar tu prÃ¡ctica
             </h2>
           </div>
 
@@ -85,12 +86,12 @@ export function SpecialistsPlatformFeatures() {
 
           {/* Black CTA Button */}
           <div className="pt-2 w-full sm:w-auto">
-            <a
-              href="https://app.luminuslatam.com/auth/registrarse/especialista"
+            <PlatformLink
+              href="https://app.luminuslatam.com/unirme/especialista"
               className="flex sm:inline-flex items-center justify-center px-8 py-3.5 bg-black hover:bg-slate-900 text-white text-base font-normal rounded-2xl text-center w-full sm:w-auto sm:min-w-[240px] transition-colors shadow-none cursor-pointer"
             >
               Registrarme como Especialista
-            </a>
+            </PlatformLink>
           </div>
 
         </div>

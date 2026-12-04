@@ -1,16 +1,17 @@
 import Image from "next/image";
+import Link from "next/link";
 
 const SPECIALIST_PILLARS = [
   {
     title: "Haz visible tu trabajo",
-    desc: "Presenta tu experiencia, formación, especialidades y servicios en un perfil profesional completo.",
+    desc: "Presenta tu experiencia, formaciÃ³n, especialidades y servicios en un perfil profesional completo.",
   },
   {
     title: "Conecta con nuevas personas",
     desc: "Recibe consultas y solicitudes de sesiones introductorias, sin intermediarios ni comisiones sobre tus servicios.",
   },
   {
-    title: "Amplía tu presencia",
+    title: "AmplÃ­a tu presencia",
     desc: "Publica tus espacios y cursos, crea grupos y participa en entrevistas y otras iniciativas de la comunidad.",
   },
 ];
@@ -67,12 +68,12 @@ export function ForSpecialistsSection() {
 
           {/* CTA */}
           <div className="pt-4">
-            <a
-              href="https://luminuslatam.com/especialistas"
+            <Link
+              href="/especialistas"
               className="flex sm:inline-flex items-center justify-center w-full sm:w-auto py-3.5 px-8 text-body-medium font-normal text-white bg-black hover:bg-slate-800 rounded-2xl text-center sm:min-w-[280px] transition-colors"
             >
-              Conocer cómo formar parte
-            </a>
+              Conocer cÃ³mo formar parte
+            </Link>
           </div>
 
         </div>

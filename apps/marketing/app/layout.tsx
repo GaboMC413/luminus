@@ -56,6 +56,8 @@ export default function RootLayout({
   return (
     <html lang="es" className={`${jakarta.variable} font-sans scroll-smooth`}>
       <head>
+        <link rel="preconnect" href="https://app.luminuslatam.com" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://app.luminuslatam.com" />
         <MetaPixel />
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-25..0&display=block" />
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-25..0&display=block" />

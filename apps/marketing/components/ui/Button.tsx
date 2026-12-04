@@ -1,5 +1,17 @@
 import React, { forwardRef } from "react";
 import Link from "next/link";
+import { PlatformLink } from "./PlatformLink";
+
+const PLATFORM_ORIGIN = (
+  process.env.NEXT_PUBLIC_PLATFORM_URL || "https://app.luminuslatam.com"
+).replace(/\/$/, "");
+
+function isPlatformUrl(href: string): boolean {
+  return (
+    href.startsWith("https://app.luminuslatam.com") ||
+    (Boolean(PLATFORM_ORIGIN) && href.startsWith(PLATFORM_ORIGIN))
+  );
+}
 
 type ButtonVariant = "primary" | "secondary" | "soft" | "pink";
 type ButtonSize = "default" | "sm" | "lg";
@@ -30,6 +42,13 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     const classes = `${baseStyles} ${variants[variant]} ${sizes[size]} ${className}`;
 
     if (href) {
+      if (isPlatformUrl(href)) {
+        return (
+          <PlatformLink href={href} className={classes}>
+            {children}
+          </PlatformLink>
+        );
+      }
       if (asExternal || href.startsWith("http") || href.startsWith("#")) {
         return (
           <a href={href} className={classes}>

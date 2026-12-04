@@ -1,3 +1,5 @@
+import { PlatformLink } from "@/components/ui/PlatformLink";
+
 const PRICING_FEATURES = [
   "Acceso a la comunidad",
   "Perfiles e intereses de otros miembros",
@@ -53,12 +55,12 @@ export function PricingSection() {
 
             {/* CTA & Sub-disclaimer */}
             <div className="w-full flex flex-col justify-start items-start gap-4 pt-2">
-              <a
+              <PlatformLink
                 href="https://app.luminuslatam.com/unirme"
                 className="w-full px-6 py-3.5 bg-black hover:bg-slate-800 rounded-2xl flex justify-center items-center text-white text-base font-normal leading-6 transition-colors"
               >
                 Ser Mecenas por USD 5/mes
-              </a>
+              </PlatformLink>
 
             </div>
 
@@ -97,12 +99,12 @@ export function PricingSection() {
 
             {/* CTA & Sub-disclaimer */}
             <div className="w-full flex flex-col justify-start items-start gap-4 pt-2">
-              <a
+              <PlatformLink
                 href="https://app.luminuslatam.com/unirme"
                 className="w-full px-6 py-3.5 bg-black hover:bg-slate-800 rounded-2xl flex justify-center items-center text-white text-base font-normal leading-6 transition-colors"
               >
                 Ser Mecenas por USD 45/año
-              </a>
+              </PlatformLink>
 
             </div>
 

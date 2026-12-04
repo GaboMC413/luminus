@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { PlatformLink } from "@/components/ui/PlatformLink";
 
 export function SpecialistsOverviewCard() {
   return (
@@ -34,12 +35,12 @@ export function SpecialistsOverviewCard() {
             </p>
 
             <div className="pt-2 w-full sm:w-auto">
-              <a
-                href="https://app.luminuslatam.com/auth/registrarse/especialista"
+              <PlatformLink
+                href="https://app.luminuslatam.com/unirme/especialista"
                 className="flex sm:inline-flex items-center justify-center px-8 py-3.5 bg-black hover:bg-slate-900 text-white text-base font-normal rounded-2xl text-center w-full sm:w-auto sm:min-w-[240px] transition-colors"
               >
                 Registrarme como Especialista
-              </a>
+              </PlatformLink>
             </div>
           </div>
 
