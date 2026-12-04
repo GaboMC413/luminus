@@ -5,9 +5,9 @@ import { withServerCache } from "@/lib/serverCache";
 import { resolveEventUtcDate } from "@/lib/eventDateUtils";
 import { serializePost } from "@/lib/community/posts";
 
-export async function getSpecialistsDirectory() {
+export async function getSpecialistsDirectory(limit = 100) {
   return withServerCache(
-    "specialists-directory",
+    `specialists-directory:${limit}`,
     async () => {
       const profiles = await prisma.specialistProfile.findMany({
         where: {
@@ -35,7 +35,7 @@ export async function getSpecialistsDirectory() {
           },
         },
         orderBy: { createdAt: "desc" },
-        take: 100,
+        take: limit,
       });
 
       return profiles.map((specialist) => {
@@ -118,12 +118,12 @@ function serializeEventRow(event: any) {
   };
 }
 
-export async function getPastEvents() {
+export async function getPastEvents(limit?: number) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
   return withServerCache(
-    "events-past",
+    `events-past:${limit ?? "all"}`,
     async () => {
       const dbPastEvents = await prisma.event.findMany({
         where: {
@@ -144,6 +144,7 @@ export async function getPastEvents() {
           ],
         },
         orderBy: { date: "desc" },
+        ...(typeof limit === "number" ? { take: limit } : {}),
         select: {
           id: true,
           slug: true,
@@ -176,7 +177,7 @@ export async function getPastEvents() {
           if (fs.existsSync(jsonPath)) {
             const fileData = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
             if (Array.isArray(fileData)) {
-              return fileData.map((item: any) => ({
+              const mapped = fileData.map((item: any) => ({
                 id: item.youtube_id || item.id,
                 slug: item.slug || null,
                 title: item.title,
@@ -194,6 +195,7 @@ export async function getPastEvents() {
                 youtubeId: item.youtube_id || item.youtubeId || null,
                 isUpcoming: false,
               }));
+              return typeof limit === "number" ? mapped.slice(0, limit) : mapped;
             }
           }
         }
@@ -305,29 +307,12 @@ export async function getUserInscriptions(userEmail: string) {
 }
 
 export async function getCommunityFeedPosts(userId: string, limit = 25) {
-  const rawPosts = await prisma.communityPost.findMany({
-    where: { status: "approved" },
-    take: limit,
-    include: {
-      user: {
-        select: {
-          id: true,
-          email: true,
-          role: true,
-          profile: {
-            select: {
-              fullName: true,
-              firstName: true,
-              lastName: true,
-              avatarUrl: true,
-              profession: true,
-              city: true,
-              country: true,
-            },
-          },
-        },
-      },
-      comments: {
+  const rawPosts = await withServerCache(
+    `community-feed-posts:${limit}`,
+    () =>
+      prisma.communityPost.findMany({
+        where: { status: "approved" },
+        take: limit,
         include: {
           user: {
             select: {
@@ -347,15 +332,37 @@ export async function getCommunityFeedPosts(userId: string, limit = 25) {
               },
             },
           },
+          comments: {
+            include: {
+              user: {
+                select: {
+                  id: true,
+                  email: true,
+                  role: true,
+                  profile: {
+                    select: {
+                      fullName: true,
+                      firstName: true,
+                      lastName: true,
+                      avatarUrl: true,
+                      profession: true,
+                      city: true,
+                      country: true,
+                    },
+                  },
+                },
+              },
+            },
+            orderBy: { createdAt: "asc" },
+          },
+          likes: {
+            select: { userId: true },
+          },
         },
-        orderBy: { createdAt: "asc" },
-      },
-      likes: {
-        select: { userId: true },
-      },
-    },
-    orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
-  });
+        orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
+      }),
+    { ttlMs: 15_000, tags: ["community-posts"] }
+  );
 
   return rawPosts.map((p) => serializePost(p, userId));
 }
@@ -497,13 +504,14 @@ export async function getInicioUserSummary(userId: string) {
   };
 }
 
-export async function getInicioConnections(userId: string) {
+export async function getInicioConnections(userId: string, limit = 15) {
   const connections = await prisma.userConnection.findMany({
     where: {
       status: "accepted",
       OR: [{ requesterId: userId }, { recipientId: userId }],
     },
     orderBy: { updatedAt: "desc" },
+    take: limit,
     select: {
       id: true,
       status: true,
@@ -582,10 +590,11 @@ export async function getInicioConnections(userId: string) {
   return result;
 }
 
-export async function getInicioFollowing(userId: string) {
+export async function getInicioFollowing(userId: string, limit = 10) {
   const rows = await prisma.userFollow.findMany({
     where: { followerId: userId },
     orderBy: { createdAt: "desc" },
+    take: limit,
     select: {
       id: true,
       createdAt: true,

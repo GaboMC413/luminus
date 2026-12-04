@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { assertOnboarded } from "@/lib/auth/session";
 import {
   getCommunityFeedPosts,
@@ -9,11 +10,16 @@ import {
   getInicioConnections,
   getInicioFollowing,
 } from "@/lib/queries/platformData";
+import { FeedSkeleton } from "@/components/ui/Skeleton";
 import InicioClient from "./InicioClient";
 
-export default async function InicioPage() {
-  const session = await assertOnboarded("/inicio");
-
+async function InicioFeedData({
+  userId,
+  email,
+}: {
+  userId: string;
+  email: string;
+}) {
   const [
     posts,
     users,
@@ -24,14 +30,14 @@ export default async function InicioPage() {
     connections,
     follows,
   ] = await Promise.all([
-    getCommunityFeedPosts(session.userId, 25),
-    getLatestCommunityMembers(session.userId, 12),
-    getUpcomingEvents(session.email),
-    getSpecialistsDirectory(),
-    getPastEvents(),
-    getInicioUserSummary(session.userId),
-    getInicioConnections(session.userId),
-    getInicioFollowing(session.userId),
+    getCommunityFeedPosts(userId, 12),
+    getLatestCommunityMembers(userId, 12),
+    getUpcomingEvents(email),
+    getSpecialistsDirectory(12),
+    getPastEvents(8),
+    getInicioUserSummary(userId),
+    getInicioConnections(userId, 15),
+    getInicioFollowing(userId, 10),
   ]);
 
   return (
@@ -47,5 +53,15 @@ export default async function InicioPage() {
         follows,
       }}
     />
+  );
+}
+
+export default async function InicioPage() {
+  const session = await assertOnboarded("/inicio");
+
+  return (
+    <Suspense fallback={<FeedSkeleton />}>
+      <InicioFeedData userId={session.userId} email={session.email} />
+    </Suspense>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useMemo } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { PostItem, PostComment } from "./mockPostsData";
 import { InterestPill } from "@/components/ui/InterestPill";
@@ -8,9 +9,16 @@ import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { CommunityReportModal } from "./CommunityReportModal";
-import { EditPostModal } from "./EditPostModal";
 import { formatLocationDisplay } from "@/utils/locationUtils";
+
+const CommunityReportModal = dynamic(
+  () => import("./CommunityReportModal").then((m) => m.CommunityReportModal),
+  { ssr: false }
+);
+const EditPostModal = dynamic(
+  () => import("./EditPostModal").then((m) => m.EditPostModal),
+  { ssr: false }
+);
 import { formatPostDate } from "@/lib/community/posts";
 import { PostAuthorHeader, MenuActionItem } from "./molecules/PostAuthorHeader";
 import { PostActionBar } from "./molecules/PostActionBar";
@@ -463,6 +471,8 @@ export function PostCard({ post, currentUserProfile, onDeletePost, onEditPost, o
             <img
               src={post.imageUrl}
               alt={post.imageAlt || "Imagen de la publicación"}
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover max-h-[380px]"
               onError={() => setImgError(true)}
             />
@@ -645,62 +655,68 @@ export function PostCard({ post, currentUserProfile, onDeletePost, onEditPost, o
       )}
 
       {/* Edit Post Modal */}
-      <EditPostModal
-        isOpen={isEditModalOpen}
-        onClose={() => setIsEditModalOpen(false)}
-        post={post}
-        onSavePost={(updatedPost) => {
-          onEditPost?.(updatedPost);
-          setIsEditModalOpen(false);
-        }}
-      />
+      {isEditModalOpen && (
+        <EditPostModal
+          isOpen={isEditModalOpen}
+          onClose={() => setIsEditModalOpen(false)}
+          post={post}
+          onSavePost={(updatedPost) => {
+            onEditPost?.(updatedPost);
+            setIsEditModalOpen(false);
+          }}
+        />
+      )}
 
       {/* Delete Confirmation Modal */}
-      <Modal
-        isOpen={isDeleteConfirmOpen}
-        onClose={() => setIsDeleteConfirmOpen(false)}
-        title="¿Eliminar publicación?"
-        maxWidth="400px"
-        footerClassName="px-5 py-3.5 border-t border-slate-100 flex flex-row items-center gap-2.5 w-full"
-        footer={
-          <>
-            <Button
-              variant="secondary"
-              size="md"
-              type="button"
-              onClick={() => setIsDeleteConfirmOpen(false)}
-              className="flex-1"
-            >
-              Cancelar
-            </Button>
-            <Button
-              variant="destructive"
-              size="md"
-              type="button"
-              onClick={() => {
-                setIsDeleteConfirmOpen(false);
-                onDeletePost?.(post.id);
-              }}
-              className="flex-1"
-            >
-              Eliminar
-            </Button>
-          </>
-        }
-      >
-        <p className="text-xs text-slate-600 font-sans leading-relaxed py-1">
-          Esta acción no se puede deshacer. Tu publicación se eliminará de la comunidad.
-        </p>
-      </Modal>
+      {isDeleteConfirmOpen && (
+        <Modal
+          isOpen={isDeleteConfirmOpen}
+          onClose={() => setIsDeleteConfirmOpen(false)}
+          title="¿Eliminar publicación?"
+          maxWidth="400px"
+          footerClassName="px-5 py-3.5 border-t border-slate-100 flex flex-row items-center gap-2.5 w-full"
+          footer={
+            <>
+              <Button
+                variant="secondary"
+                size="md"
+                type="button"
+                onClick={() => setIsDeleteConfirmOpen(false)}
+                className="flex-1"
+              >
+                Cancelar
+              </Button>
+              <Button
+                variant="destructive"
+                size="md"
+                type="button"
+                onClick={() => {
+                  setIsDeleteConfirmOpen(false);
+                  onDeletePost?.(post.id);
+                }}
+                className="flex-1"
+              >
+                Eliminar
+              </Button>
+            </>
+          }
+        >
+          <p className="text-xs text-slate-600 font-sans leading-relaxed py-1">
+            Esta acción no se puede deshacer. Tu publicación se eliminará de la comunidad.
+          </p>
+        </Modal>
+      )}
 
       {/* Community Report Modal */}
-      <CommunityReportModal
-        isOpen={isReportModalOpen}
-        onClose={() => setIsReportModalOpen(false)}
-        targetType={reportTarget.type}
-        targetId={reportTarget.id}
-        authorName={reportTarget.author}
-      />
+      {isReportModalOpen && (
+        <CommunityReportModal
+          isOpen={isReportModalOpen}
+          onClose={() => setIsReportModalOpen(false)}
+          targetType={reportTarget.type}
+          targetId={reportTarget.id}
+          authorName={reportTarget.author}
+        />
+      )}
     </article>
   );
 }
