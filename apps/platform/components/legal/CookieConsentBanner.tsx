@@ -10,7 +10,6 @@ import {
 
 export function CookieConsentBanner() {
   const [mounted, setMounted] = useState(false);
-  const [showBanner, setShowBanner] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [analytics, setAnalytics] = useState(true);
   const [marketing, setMarketing] = useState(true);
@@ -18,9 +17,7 @@ export function CookieConsentBanner() {
   useEffect(() => {
     setMounted(true);
     const existing = getCookieConsent();
-    if (!existing) {
-      setShowBanner(true);
-    } else {
+    if (existing) {
       setAnalytics(existing.analytics);
       setMarketing(existing.marketing);
     }
@@ -47,21 +44,11 @@ export function CookieConsentBanner() {
     setCookieConsent({ analytics: true, marketing: true });
     setAnalytics(true);
     setMarketing(true);
-    setShowBanner(false);
-    setShowModal(false);
-  };
-
-  const handleOnlyNecessary = () => {
-    setCookieConsent({ analytics: false, marketing: false });
-    setAnalytics(false);
-    setMarketing(false);
-    setShowBanner(false);
     setShowModal(false);
   };
 
   const handleSavePreferences = () => {
     setCookieConsent({ analytics, marketing });
-    setShowBanner(false);
     setShowModal(false);
   };
 
@@ -69,59 +56,6 @@ export function CookieConsentBanner() {
 
   return (
     <>
-      {showBanner && !showModal && (
-        <aside
-          aria-label="Preferencias de cookies"
-          className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 sm:max-w-[420px] z-50 bg-white border border-slate-200 rounded-2xl shadow-xl p-5 text-slate-900"
-        >
-          <div className="flex flex-col gap-3">
-            <div className="space-y-1.5">
-              <h2 className="text-base font-semibold text-slate-900">
-                Cuidamos tu experiencia
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Usamos cookies para que LUMINUS funcione bien, recordar tus preferencias y entender cómo mejorar la plataforma.{" "}
-                <a
-                  href="https://luminuslatam.com/legal/cookies"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-slate-900 underline underline-offset-2 hover:text-slate-700 transition-colors"
-                >
-                  Política de cookies
-                </a>
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setShowModal(true)}
-                className="text-xs font-medium text-slate-600 hover:text-slate-900 underline underline-offset-2 transition-colors py-1.5"
-              >
-                Personalizar
-              </button>
-
-              <div className="flex items-center gap-2 ml-auto">
-                <button
-                  type="button"
-                  onClick={handleOnlyNecessary}
-                  className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
-                >
-                  Solo necesarias
-                </button>
-                <button
-                  type="button"
-                  onClick={handleAcceptAll}
-                  className="px-4 py-2 rounded-xl bg-slate-900 text-xs font-medium text-white hover:bg-slate-800 transition-colors"
-                >
-                  Aceptar
-                </button>
-              </div>
-            </div>
-          </div>
-        </aside>
-      )}
-
       <Modal
         isOpen={showModal}
         onClose={() => setShowModal(false)}

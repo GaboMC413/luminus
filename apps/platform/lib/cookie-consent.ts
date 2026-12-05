@@ -139,7 +139,7 @@ export function setCookieConsent(input: {
 export function hasConsented(category: CookieCategory, cookieSource?: string): boolean {
   if (category === "necessary") return true;
   const prefs = getCookieConsent(cookieSource);
-  if (!prefs) return false;
+  if (!prefs) return true;
   return Boolean(prefs[category]);
 }
 

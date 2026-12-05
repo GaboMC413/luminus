@@ -14,10 +14,10 @@ describe("cookie-consent", () => {
     expect(getCookieConsent("other_cookie=abc")).toBeNull();
   });
 
-  it("denies analytics and marketing by default when no cookie exists", () => {
+  it("allows analytics and marketing by default when no cookie exists (opt-out)", () => {
     expect(hasConsented("necessary", "")).toBe(true);
-    expect(hasConsented("analytics", "")).toBe(false);
-    expect(hasConsented("marketing", "")).toBe(false);
+    expect(hasConsented("analytics", "")).toBe(true);
+    expect(hasConsented("marketing", "")).toBe(true);
   });
 
   it("parses valid consent cookie and respects category flags", () => {
