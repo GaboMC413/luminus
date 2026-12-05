@@ -1204,6 +1204,7 @@ export async function sendBatchEventLiveNotifications(
             youtubeUrl: finalYoutubeUrl,
             eventSlug: event.slug,
             location: event.location || "Estreno en YouTube",
+            userTimezone: inscription.guest?.timezone || null,
             source: inscription.guest?.isGuest === false ? "platform" : "web",
           });
 

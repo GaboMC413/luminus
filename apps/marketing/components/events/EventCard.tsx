@@ -131,7 +131,7 @@ export function EventCard({ item }: EventCardProps) {
   }, []);
 
   const ytId = item.youtube_id || getYoutubeId(item.link) || "";
-  const thumbUrl = item.coverUrl || item.cover_url || "/placeholder-video.jpg";
+  const thumbUrl = item.coverUrl?.trim() || item.cover_url?.trim() || "/luminus_events.jpg";
   const isUpcoming = checkIsUpcoming(item);
   const formattedUpcoming = mounted && isUpcoming ? formatEventDateTime(item.date, item.time_text || item.timeText) : null;
   const displayTag = item.location || "Estreno en YouTube";

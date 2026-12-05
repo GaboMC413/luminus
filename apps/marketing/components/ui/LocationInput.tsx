@@ -115,16 +115,17 @@ export const LocationInput = React.forwardRef<HTMLInputElement, LocationInputPro
   };
 
   const handleSelect = (description: string, main_text?: string, secondary_text?: string) => {
-    let cityOnly = main_text || description.split(',')[0].trim();
-    let countryOnly = '';
-    if (secondary_text) {
-      const parts = secondary_text.split(',').map(s => s.trim());
-      countryOnly = parts[parts.length - 1] || '';
-      const secondPart = parts[0];
-      cityOnly = `${cityOnly}, ${secondPart}`;
-    }
-    setValue(cityOnly);
-    onSelect({ city: cityOnly, country: countryOnly });
+    const cityName = (main_text || description.split(',')[0] || '').trim();
+    const parts = secondary_text
+      ? secondary_text.split(',').map((s) => s.trim()).filter(Boolean)
+      : description.split(',').slice(1).map((s) => s.trim()).filter(Boolean);
+    const countryOnly = parts.length > 0 ? parts[parts.length - 1] : '';
+    const displayValue =
+      countryOnly && countryOnly.toLowerCase() !== cityName.toLowerCase()
+        ? `${cityName}, ${countryOnly}`
+        : cityName;
+    setValue(displayValue);
+    onSelect({ city: cityName, country: countryOnly });
     setIsOpen(false);
     setHighlightedIndex(-1);
   };
@@ -147,7 +148,7 @@ export const LocationInput = React.forwardRef<HTMLInputElement, LocationInputPro
         onChange={(e) => {
           const nextVal = e.target.value;
           setValue(nextVal);
-          onSelect({ city: nextVal });
+          onSelect({ city: nextVal, country: '' });
           fetchPredictions(nextVal);
         }}
         onFocus={() => {

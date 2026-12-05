@@ -638,6 +638,7 @@ model EventGuest {
   city             String?            @db.VarChar
   state            String?            @db.VarChar
   country          String?            @db.VarChar
+  timezone         String?            @db.VarChar
   marketingConsent Boolean            @default(true) @map("marketing_consent")
   isGuest          Boolean            @default(true) @map("is_guest")
   createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz

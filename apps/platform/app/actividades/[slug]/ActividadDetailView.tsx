@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Clock, MapPin, Share2, Check, Loader2, TvMinimalPlay, CalendarPlus, Download, ExternalLink } from "lucide-react";
 import { Button, BackButton } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { Toast, ToastProps } from "@/components/ui/Toast";
-import { resolveEventUtcDate } from "@/lib/eventDateUtils";
+import { formatEventDateTime, resolveEventUtcDate } from "@/lib/eventDateUtils";
 import { buildGoogleCalendarUrl, buildIcsContent, downloadIcsFile } from "@/lib/calendar/ics";
 
 export interface DetailEventItem {
@@ -153,7 +153,17 @@ export function ActividadDetailView({ event }: { event: DetailEventItem }) {
   });
 
   const coverUrl = event.coverUrl || "/luminus_events.jpg";
-  const formattedDateTime = formatFullDateTime(event.date, event.timeText);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const dt = formatEventDateTime(
+    event.date,
+    event.timeText,
+    mounted ? undefined : "America/Argentina/Buenos_Aires"
+  );
+  const formattedDateTime = dt.fullDate ? `${dt.fullDate}, ${dt.timeString}` : dt.timeString;
   const startUtc = resolveEventUtcDate(event.date, event.timeText);
 
   const isPast = (() => {
@@ -190,10 +200,15 @@ export function ActividadDetailView({ event }: { event: DetailEventItem }) {
     if (isRegistered || isEnrolling || isPast) return;
     setIsEnrolling(true);
     try {
+      const userTimezone =
+        typeof Intl !== "undefined"
+          ? Intl.DateTimeFormat().resolvedOptions().timeZone
+          : "America/Argentina/Buenos_Aires";
+
       const res = await fetch("/api/events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ eventId: event.id }),
+        body: JSON.stringify({ eventId: event.id, userTimezone }),
       });
       const data = await res.json();
 

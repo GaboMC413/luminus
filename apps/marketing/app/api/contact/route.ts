@@ -4,12 +4,20 @@ import { sendContactNotificationEmail } from "@/lib/ses";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import { handleMarketingApiError, logServerError } from "@/lib/server-error";
 
+function getClientIp(request: Request): string | undefined {
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    return forwarded.split(",")[0]?.trim() || undefined;
+  }
+  return request.headers.get("x-real-ip")?.trim() || undefined;
+}
+
 export async function POST(request: Request) {
   try {
     const body = await request.json();
     const { nombre, apellido, email, telefono, pais, motivo, mensaje, turnstileToken } = body;
 
-    const turnstileResult = await verifyTurnstileToken(turnstileToken);
+    const turnstileResult = await verifyTurnstileToken(turnstileToken, getClientIp(request));
     if (!turnstileResult.success) {
       return NextResponse.json(
         { error: turnstileResult.error },

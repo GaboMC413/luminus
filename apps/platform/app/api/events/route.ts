@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentSession } from "@/lib/auth/session";
 import { sendEventRegistrationEmail } from "@/lib/mails/sender";
 import { withServerCache } from "@/lib/serverCache";
-import { resolveEventUtcDate } from "@/lib/eventDateUtils";
+import { resolveEventUtcDate, resolveValidTimeZone } from "@/lib/eventDateUtils";
 import fs from "fs";
 import path from "path";
 
@@ -231,7 +231,7 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { eventId } = body || {};
+    const { eventId, userTimezone } = body || {};
 
     if (!eventId) {
       return NextResponse.json({ error: "Falta el ID del evento." }, { status: 400 });
@@ -268,6 +268,10 @@ export async function POST(request: Request) {
     const lastName = user.profile?.lastName || undefined;
     const city = user.profile?.city || undefined;
     const country = user.profile?.country || undefined;
+    const validTimezone =
+      typeof userTimezone === "string"
+        ? resolveValidTimeZone(userTimezone.slice(0, 80))
+        : null;
 
     // Upsert EventGuest
     const guest = await prisma.eventGuest.upsert({
@@ -277,6 +281,7 @@ export async function POST(request: Request) {
         lastName,
         city,
         country,
+        ...(validTimezone ? { timezone: validTimezone } : {}),
       },
       create: {
         email: cleanEmail,
@@ -284,6 +289,7 @@ export async function POST(request: Request) {
         lastName,
         city,
         country,
+        ...(validTimezone ? { timezone: validTimezone } : {}),
         isGuest: false,
       },
     });
@@ -325,6 +331,7 @@ export async function POST(request: Request) {
       youtubeUrl: event.link || (event.youtubeId ? `https://www.youtube.com/watch?v=${event.youtubeId}` : null),
       eventSlug: event.slug,
       location: event.location || "Estreno en YouTube",
+      userTimezone: validTimezone,
       source: "platform",
     }).catch((err) => {
       console.warn("[Async sendEventRegistrationEmail error]:", err);
@@ -351,7 +358,7 @@ export async function DELETE(request: Request) {
     }
 
     const body = await request.json();
-    const { eventId } = body || {};
+    const { eventId, userTimezone } = body || {};
 
     if (!eventId) {
       return NextResponse.json({ error: "Falta el ID del evento." }, { status: 400 });

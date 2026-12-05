@@ -1,7 +1,16 @@
 import { NextResponse } from "next/server";
+import { resolveValidTimeZone } from "@/lib/eventDateUtils";
 import { prisma } from "@/lib/db";
 import { sendEventRegistrationEmail } from "@/lib/ses";
 import { verifyTurnstileToken } from "@/lib/turnstile";
+
+function getClientIp(req: Request): string | undefined {
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) {
+    return forwarded.split(",")[0]?.trim() || undefined;
+  }
+  return req.headers.get("x-real-ip")?.trim() || undefined;
+}
 
 export async function POST(req: Request) {
   try {
@@ -11,6 +20,7 @@ export async function POST(req: Request) {
       lastName,
       email,
       city,
+      country,
       eventId,
       eventTitle,
       eventCoverUrl,
@@ -24,7 +34,7 @@ export async function POST(req: Request) {
       userTimezone,
     } = body || {};
 
-    const turnstileResult = await verifyTurnstileToken(turnstileToken);
+    const turnstileResult = await verifyTurnstileToken(turnstileToken, getClientIp(req));
     if (!turnstileResult.success) {
       return NextResponse.json(
         { success: false, error: turnstileResult.error },
@@ -32,23 +42,23 @@ export async function POST(req: Request) {
       );
     }
 
-    if (!email || (!firstName && !isResend)) {
+    const cleanEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
+    const cleanFirstName = typeof firstName === "string" ? firstName.trim() : "";
+    const cleanLastName = typeof lastName === "string" ? lastName.trim() : "";
+
+    if (!cleanEmail || (!cleanFirstName && !isResend)) {
       return NextResponse.json(
         { success: false, error: "Faltan campos obligatorios (email y nombre)." },
         { status: 400 }
       );
     }
-
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanFirstName = firstName ? firstName.trim() : "";
-    const cleanLastName = lastName ? lastName.trim() : "";
     
-    // Parse location string into city, state, country
+    // Parse location into city and country only (never state)
+    const explicitCountry = typeof country === "string" ? country.trim() : "";
     const rawLoc = body?.location || city;
     const parts = rawLoc ? String(rawLoc).split(",").map((p: string) => p.trim()).filter(Boolean) : [];
     const parsedCity = parts.length > 0 ? parts[0] : null;
-    const parsedState = parts.length >= 3 ? parts.slice(1, -1).join(", ") : (parts.length === 2 ? parts[1] : null);
-    const parsedCountry = parts.length >= 3 ? parts[parts.length - 1] : null;
+    const parsedCountry = explicitCountry || (parts.length >= 2 ? parts[parts.length - 1] : null);
 
     // 1. Resolve Event ID and event details from DB
     let resolvedEventId: string | null = null;
@@ -61,7 +71,8 @@ export async function POST(req: Request) {
     try {
       if (resolvedEventId) {
         dbEvent = await prisma.event.findUnique({ where: { id: resolvedEventId } });
-      } else if (eventSlug || eventTitle) {
+      }
+      if (!dbEvent && (eventSlug || eventTitle)) {
         dbEvent = await prisma.event.findFirst({
           where: {
             OR: [
@@ -85,29 +96,45 @@ export async function POST(req: Request) {
       );
     }
 
-    // 2. Upsert EventGuest in Database
+    // 2. Upsert EventGuest in Database (race-safe on concurrent requests)
+    const validTimezone =
+      typeof userTimezone === "string"
+        ? resolveValidTimeZone(userTimezone.slice(0, 80))
+        : null;
     let guest = null;
     try {
-      guest = await prisma.eventGuest.upsert({
-        where: { email: cleanEmail },
-        update: {
-          ...(cleanFirstName ? { firstName: cleanFirstName } : {}),
-          ...(cleanLastName ? { lastName: cleanLastName } : {}),
-          ...(parsedCity ? { city: parsedCity } : {}),
-          ...(parsedState ? { state: parsedState } : {}),
-          ...(parsedCountry ? { country: parsedCountry } : {}),
-          isGuest: true,
-        },
-        create: {
-          email: cleanEmail,
-          firstName: cleanFirstName || "Invitado",
-          lastName: cleanLastName,
-          city: parsedCity,
-          state: parsedState,
-          country: parsedCountry,
-          isGuest: true,
-        },
-      });
+      const guestUpdateData = {
+        ...(cleanFirstName ? { firstName: cleanFirstName } : {}),
+        ...(cleanLastName ? { lastName: cleanLastName } : {}),
+        ...(parsedCity ? { city: parsedCity } : {}),
+        ...(parsedCountry ? { country: parsedCountry } : {}),
+        ...(validTimezone ? { timezone: validTimezone } : {}),
+        isGuest: true,
+      };
+      try {
+        guest = await prisma.eventGuest.upsert({
+          where: { email: cleanEmail },
+          update: guestUpdateData,
+          create: {
+            email: cleanEmail,
+            firstName: cleanFirstName || "Invitado",
+            lastName: cleanLastName,
+            city: parsedCity,
+            country: parsedCountry,
+            ...(validTimezone ? { timezone: validTimezone } : {}),
+            isGuest: true,
+          },
+        });
+      } catch (upsertErr: any) {
+        if (upsertErr?.code === "P2002") {
+          guest = await prisma.eventGuest.update({
+            where: { email: cleanEmail },
+            data: guestUpdateData,
+          });
+        } else {
+          throw upsertErr;
+        }
+      }
     } catch (dbErr: any) {
       console.error("[Database EventGuest Error]:", dbErr.message || dbErr);
       return NextResponse.json(
@@ -116,7 +143,7 @@ export async function POST(req: Request) {
       );
     }
 
-    // 3. Check & Upsert EventInscription if resolvedEventId is present
+    // 3. Check & Upsert EventInscription (race-safe on concurrent requests)
     let alreadyRegistered = false;
     if (guest && resolvedEventId) {
       try {
@@ -131,21 +158,22 @@ export async function POST(req: Request) {
 
         if (existingInscription) {
           alreadyRegistered = true;
+        } else {
+          try {
+            await prisma.eventInscription.create({
+              data: {
+                eventId: resolvedEventId,
+                guestId: guest.id,
+              },
+            });
+          } catch (createErr: any) {
+            if (createErr?.code === "P2002") {
+              alreadyRegistered = true;
+            } else {
+              throw createErr;
+            }
+          }
         }
-
-        await prisma.eventInscription.upsert({
-          where: {
-            eventId_guestId: {
-              eventId: resolvedEventId,
-              guestId: guest.id,
-            },
-          },
-          update: {},
-          create: {
-            eventId: resolvedEventId,
-            guestId: guest.id,
-          },
-        });
       } catch (insErr: any) {
         console.error("[Database EventInscription Error]:", insErr.message || insErr);
         return NextResponse.json(
@@ -180,7 +208,7 @@ export async function POST(req: Request) {
         youtubeUrl: finalYoutubeUrl,
         eventSlug: dbEvent.slug || null,
         location: dbEvent.location || "Estreno en YouTube",
-        userTimezone: typeof userTimezone === "string" ? userTimezone.slice(0, 80) : null,
+        userTimezone: validTimezone,
         source: "web",
       });
       console.log(`[Event Registration Email Sent]: ${cleanEmail} (resend=${!!isResend}) MessageId:`, (emailRes as any)?.messageId || "local-preview");

@@ -1,11 +1,13 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ArrowRight, TvMinimalPlay } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { formatEventDateTime } from "@/lib/eventDateUtils";
 
 export interface ActivityEventItem {
   id: string;
@@ -91,8 +93,18 @@ interface ActivityCardProps {
 
 export function ActivityCard({ event, onRequestCancel }: ActivityCardProps) {
   const router = useRouter();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   const eventSlug = event.slug || event.id;
-  const timeText = cleanTimeString(event.timeText);
+  const dt = formatEventDateTime(
+    event.date,
+    event.timeText,
+    mounted ? undefined : "America/Argentina/Buenos_Aires"
+  );
+  const timeText = dt.relativeDay ? `${dt.relativeDay} · ${dt.timeString}` : dt.timeString;
   const coverUrl = event.coverUrl || "/luminus_events.jpg";
   const isPast = isEventPast(event);
   const youtubeUrl = isPast ? resolveYoutubeUrl(event) : null;

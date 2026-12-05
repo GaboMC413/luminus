@@ -49,6 +49,9 @@ export async function getDbEvents(options?: { type?: "upcoming" | "past"; slug?:
     return events.map(normalizeEvent).filter(Boolean);
   } catch (error) {
     console.warn("[getDbEvents] Error querying Prisma events:", error);
+    if (options?.slug || options?.id) {
+      throw error;
+    }
     return [];
   }
 }
