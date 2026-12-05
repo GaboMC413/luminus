@@ -1,5 +1,5 @@
 import { renderEmailLayout, LOGO_IMAGE_URL } from "./EmailLayout";
-import { formatEventDateTime, resolveEventUtcDate } from "../eventDateUtils";
+import { formatEventDateTime, resolveEventUtcDate, resolveValidTimeZone } from "../eventDateUtils";
 
 export interface EventInscriptionEmailOptions {
   firstName?: string;
@@ -48,7 +48,7 @@ export function formatEventDateAndTime(
   timeText?: string | null,
   userTimezone?: string | null
 ): { formattedDate: string; formattedTime: string } {
-  const targetTz = userTimezone?.trim() || DEFAULT_EVENT_TIMEZONE;
+  const targetTz = resolveValidTimeZone(userTimezone) || DEFAULT_EVENT_TIMEZONE;
   const dtFormatted = formatEventDateTime(dateString, timeText, targetTz);
 
   if (!dateString) {
@@ -93,6 +93,37 @@ export function formatEventDateAndTime(
   };
 }
 
+function renderEmailButton(params: {
+  href: string;
+  label: string;
+  variant: "primary" | "secondary" | "inverted";
+  margin?: string;
+}): string {
+  const { href, label, variant, margin = "0 auto" } = params;
+  const isSecondary = variant === "secondary";
+  const isInverted = variant === "inverted";
+
+  const bgColor = isSecondary || isInverted ? "#ffffff" : "#000000";
+  const textColor = isSecondary ? "#0f172a" : isInverted ? "#000000" : "#ffffff";
+  const borderStyle = isSecondary ? "border: 1px solid #cbd5e1;" : "border: 0;";
+  const borderRadius = isSecondary ? "10px" : "12px";
+  const padding = isSecondary ? "10px 20px" : "13px 28px";
+  const fontSize = isSecondary ? "13px" : "15px";
+  const fontWeight = isInverted ? "700" : "600";
+
+  return `
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin: ${margin}; border-collapse: separate;">
+      <tr>
+        <td align="center" bgcolor="${bgColor}" style="background-color: ${bgColor}; border-radius: ${borderRadius}; ${borderStyle}">
+          <a href="${href}" target="_blank" style="display: inline-block; padding: ${padding}; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size: ${fontSize}; font-weight: ${fontWeight}; line-height: 1.2; color: ${textColor}; text-decoration: none; border-radius: ${borderRadius};">
+            <span style="color: ${textColor}; text-decoration: none;">${label}</span>
+          </a>
+        </td>
+      </tr>
+    </table>
+  `;
+}
+
 function renderPlatformPromoBanner(): string {
   return `
     <!-- BANNER PLATAFORMA LUMINUS: IMAGEN ARRIBA EN FONDO GRIS + BLOQUE NEGRO ABAJO CON TEXTO BLANCO Y BOTÓN BLANCO PURO -->
@@ -117,9 +148,11 @@ function renderPlatformPromoBanner(): string {
         </p>
 
         <div style="text-align: center;">
-          <a href="https://app.luminuslatam.com/" target="_blank" style="display: inline-block; background-color: #ffffff !important; color: #000000 !important; text-decoration: none; padding: 13px 28px; border-radius: 12px; font-size: 15px; font-weight: 700; text-align: center; border: 0;">
-            Ingresar a la plataforma
-          </a>
+          ${renderEmailButton({
+            href: "https://app.luminuslatam.com/",
+            label: "Ingresar a la plataforma",
+            variant: "inverted",
+          })}
         </div>
       </div>
     </div>
@@ -167,9 +200,11 @@ function renderEventCardHtml(params: {
     : "";
 
   const actionHtml = safeDirectLink
-    ? `<a href="${safeDirectLink}" target="_blank" style="display: inline-block; background-color: #000000 !important; color: #ffffff !important; text-decoration: none; padding: 13px 28px; border-radius: 12px; font-size: 15px; font-weight: 600; text-align: center; border: 0;">
-        Unirse al evento
-      </a>`
+    ? renderEmailButton({
+        href: safeDirectLink,
+        label: "Unirse al evento",
+        variant: "primary",
+      })
     : showPendingNotice
       ? `<p style="font-size: 14px; line-height: 1.5; color: #475569 !important; margin: 0; text-align: center;">
           El enlace de acceso se habilitará antes del comienzo y te lo enviaremos por email.${
@@ -205,11 +240,12 @@ function renderEventCardHtml(params: {
         ${actionHtml}
         ${
           safeCalendarUrl
-            ? `<div style="margin-top: 14px; text-align: center;">
-                <a href="${safeCalendarUrl}" target="_blank" style="display: inline-block; background-color: #ffffff !important; color: #0f172a !important; text-decoration: none; padding: 10px 20px; border-radius: 10px; font-size: 13px; font-weight: 600; text-align: center; border: 1px solid #cbd5e1;">
-                  Agregar a Google Calendar
-                </a>
-              </div>`
+            ? renderEmailButton({
+                href: safeCalendarUrl,
+                label: "Agregar a Google Calendar",
+                variant: "secondary",
+                margin: actionHtml ? "14px auto 0 auto" : "0 auto",
+              })
             : ""
         }
       </div>

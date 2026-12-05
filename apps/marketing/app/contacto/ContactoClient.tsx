@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
+import type { TurnstileInstance } from "@marsidev/react-turnstile";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, MessageSquare, Send, Sparkles } from "lucide-react";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
@@ -20,6 +21,7 @@ export default function ContactoClient() {
   const [isSuccess, setIsSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const turnstileRef = useRef<TurnstileInstance | undefined>(undefined);
 
   // Input change handler
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -38,6 +40,19 @@ export default function ContactoClient() {
     setErrorMessage("");
     
     try {
+      let token = turnstileToken;
+      if (!token) {
+        try {
+          token = (await turnstileRef.current?.getResponsePromise(10000)) ?? null;
+        } catch {
+          token = null;
+        }
+      }
+      if (!token) {
+        setErrorMessage("No pudimos completar la verificación anti-bot. Recarga la página o desactiva bloqueadores de contenido e intenta nuevamente.");
+        return;
+      }
+
       // Split full name if needed
       const nameParts = formData.nombre.trim().split(" ");
       const nombre = nameParts[0] || "";
@@ -53,7 +68,7 @@ export default function ContactoClient() {
           telefono: formData.telefono,
           motivo: formData.motivo,
           mensaje: formData.mensaje,
-          turnstileToken,
+          turnstileToken: token,
         }),
       });
 
@@ -69,6 +84,8 @@ export default function ContactoClient() {
       setErrorMessage("No pudimos conectar con el servidor. Intenta nuevamente.");
     } finally {
       setIsSubmitting(false);
+      setTurnstileToken(null);
+      turnstileRef.current?.reset();
     }
   };
 
@@ -234,7 +251,12 @@ export default function ContactoClient() {
               </div>
 
               <TurnstileWidget
+                ref={turnstileRef}
                 onSuccess={(token) => setTurnstileToken(token)}
+                onError={() => {
+                  setTurnstileToken(null);
+                  setErrorMessage("No pudimos completar la verificación anti-bot. Recarga la página o desactiva bloqueadores de contenido.");
+                }}
                 onExpire={() => setTurnstileToken(null)}
               />
 
@@ -256,7 +278,7 @@ export default function ContactoClient() {
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                     </svg>
-                    Procesando...
+                    Enviando mensaje...
                   </>
                 ) : (
                   <>

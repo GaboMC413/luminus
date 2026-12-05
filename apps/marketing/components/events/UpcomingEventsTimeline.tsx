@@ -159,11 +159,13 @@ export function UpcomingEventsTimeline({ events }: UpcomingEventsTimelineProps) 
               const fallbackHeader = getLumaDateHeader(item.date);
               const formattedDate = mounted ? formatEventDateTime(item.date, item.time_text || item.timeText) : null;
 
-              const localTimeText = formattedDate?.timeString || (item.time_text || item.timeText || "18:00 hs (GMT-3)");
+              const localTimeText =
+                formattedDate?.timeString ||
+                cleanTimeString(item.time_text || item.timeText);
               const dayMonth = formattedDate?.dayMonth || fallbackHeader.dayMonth;
               const weekday = formattedDate?.weekday || fallbackHeader.weekday;
 
-              const coverUrl = item.coverUrl || item.cover_url || "/placeholder-video.jpg";
+              const coverUrl = item.coverUrl?.trim() || item.cover_url?.trim() || "/luminus_events.jpg";
 
               return (
                 <div key={item.id || index} className="flex gap-3.5 sm:gap-5 md:gap-7 items-stretch group">

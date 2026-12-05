@@ -42,7 +42,10 @@ export async function verifyTurnstileToken(
     if (data.success) {
       return { success: true };
     } else {
-      console.error("[Turnstile Verification Failed]:", data);
+      console.error("[Turnstile Verification Failed]:", {
+        errorCodes: data["error-codes"],
+        hostname: data.hostname,
+      });
       return {
         success: false,
         error: "La verificación de seguridad anti-bot falló o expiró. Por favor vuelve a intentarlo.",

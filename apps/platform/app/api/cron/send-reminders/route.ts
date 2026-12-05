@@ -105,6 +105,7 @@ async function executeReminders(req: Request) {
               youtubeUrl,
               eventSlug: event.slug,
               location: event.location || "Evento online",
+              userTimezone: ins.guest.timezone || null,
               source: ins.guest.isGuest ? "web" : "platform",
             })
           )

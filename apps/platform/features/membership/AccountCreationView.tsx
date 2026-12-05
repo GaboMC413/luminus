@@ -91,14 +91,22 @@ export default function AccountCreationView() {
       return;
     }
 
-    if (!turnstileToken) {
-      setErrorMessage("Verificando seguridad. Intenta nuevamente en un momento.");
-      return;
-    }
-
     setLoading(true);
 
     try {
+      let token = turnstileToken;
+      if (!token) {
+        try {
+          token = (await turnstileRef.current?.getResponsePromise(10000)) ?? null;
+        } catch {
+          token = null;
+        }
+      }
+      if (!token) {
+        setErrorMessage("No pudimos completar la verificación anti-bot. Recarga la página o desactiva bloqueadores de contenido e intenta nuevamente.");
+        return;
+      }
+
       const response = await fetch("/api/auth/register-v2", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -108,7 +116,7 @@ export default function AccountCreationView() {
           password,
           plan,
           billing,
-          turnstileToken,
+          turnstileToken: token,
         }),
       });
 
@@ -291,7 +299,7 @@ export default function AccountCreationView() {
                   <Button
                     type="submit"
                     variant="primary"
-                    disabled={loading || !turnstileToken}
+                    disabled={loading}
                   >
                     {loading ? "Creando cuenta..." : "Crear mi cuenta"}
                   </Button>
@@ -299,7 +307,10 @@ export default function AccountCreationView() {
                   <TurnstileWidget
                     ref={turnstileRef}
                     onSuccess={(token) => setTurnstileToken(token)}
-                    onError={() => setTurnstileToken(null)}
+                    onError={() => {
+                      setTurnstileToken(null);
+                      setErrorMessage("No pudimos completar la verificación anti-bot. Recarga la página o desactiva bloqueadores de contenido.");
+                    }}
                     onExpire={() => setTurnstileToken(null)}
                   />
                 </form>

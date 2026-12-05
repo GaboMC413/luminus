@@ -100,10 +100,11 @@ export function InscriptionCard({ event }: InscriptionCardProps) {
     event.timeText,
     mounted ? undefined : "America/Argentina/Buenos_Aires"
   );
-  const cleanTime = dt.timeString.replace(/\s*\([^)]*\)/g, "").trim();
-  const dateTimeLabel = dt.dayMonth
-    ? `${dt.dayMonth} • ${cleanTime}`
-    : cleanTime;
+  const dateTimeLabel = dt.relativeDay
+    ? `${dt.relativeDay} · ${dt.timeString}`
+    : dt.dayMonth
+      ? `${dt.dayMonth} · ${dt.timeString}`
+      : dt.timeString;
 
   const mediaContent = (
     <img

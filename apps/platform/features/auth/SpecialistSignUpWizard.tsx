@@ -250,16 +250,27 @@ export default function SpecialistSignUpWizard() {
       setAuthMessage({ text: "La contraseña debe cumplir con todos los requisitos de seguridad.", type: "error" });
       return;
     }
-    if (!turnstileToken) {
-      setAuthMessage({ text: "Verificando seguridad. Intenta nuevamente en un momento.", type: "error" });
-      return;
-    }
-
     setLoading(true);
     setAuthMessage({ text: "", type: "" });
     setExistingAccountEmail(null);
 
     try {
+      let token = turnstileToken;
+      if (!token) {
+        try {
+          token = (await turnstileRef.current?.getResponsePromise(10000)) ?? null;
+        } catch {
+          token = null;
+        }
+      }
+      if (!token) {
+        setAuthMessage({
+          text: "No pudimos completar la verificación anti-bot. Recarga la página o desactiva bloqueadores de contenido e intenta nuevamente.",
+          type: "error",
+        });
+        return;
+      }
+
       const response = await fetch("/api/auth/register-v2", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -270,7 +281,7 @@ export default function SpecialistSignUpWizard() {
           password,
           plan: "free",
           billing: "monthly",
-          turnstileToken,
+          turnstileToken: token,
         }),
       });
       const data = await response.json().catch(() => ({}));
@@ -662,7 +673,7 @@ export default function SpecialistSignUpWizard() {
                   <Button
                     type="submit"
                     variant="primary"
-                    disabled={loading || !turnstileToken}
+                    disabled={loading}
                     className="w-full"
                   >
                     {loading ? "Creando cuenta..." : "Crear mi cuenta"}
@@ -671,7 +682,13 @@ export default function SpecialistSignUpWizard() {
                   <TurnstileWidget
                     ref={turnstileRef}
                     onSuccess={(token) => setTurnstileToken(token)}
-                    onError={() => setTurnstileToken(null)}
+                    onError={() => {
+                      setTurnstileToken(null);
+                      setAuthMessage({
+                        text: "No pudimos completar la verificación anti-bot. Recarga la página o desactiva bloqueadores de contenido.",
+                        type: "error",
+                      });
+                    }}
                     onExpire={() => setTurnstileToken(null)}
                   />
                 </form>

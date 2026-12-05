@@ -50,6 +50,22 @@ export function resolveEventUtcDate(
   return isNaN(d.getTime()) ? null : d;
 }
 
+const DEFAULT_EVENT_TIMEZONE = "America/Argentina/Buenos_Aires";
+
+/**
+ * Returns a valid IANA timezone string or null if invalid/empty.
+ */
+export function resolveValidTimeZone(tz?: string | null): string | null {
+  const trimmed = tz?.trim();
+  if (!trimmed) return null;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: trimmed });
+    return trimmed;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Formats an event date & time converted to the visitor's local timezone (client-side)
  * or a specific target timezone (server-side for email generation).
@@ -65,34 +81,35 @@ export function formatEventDateTime(
       weekday: "",
       dayMonth: "",
       fullDate: "",
+      relativeDay: null as "Hoy" | "Mañana" | null,
+      tzLabel: "GMT-3",
       timeString: timeText ? timeText.replace(/\s*\([^)]*GMT[^)]*\)/gi, "").trim() : "18:00 hs",
       dateText: "Fecha a confirmar",
     };
   }
 
-  const options: Intl.DateTimeFormatOptions = {
-    weekday: "long",
-    day: "numeric",
-    month: "short",
-    ...(targetTimezone ? { timeZone: targetTimezone } : {}),
-  };
-
   let weekday = "";
   let dayNum = utcDate.getDate();
   let monthStr = MONTH_NAMES_ES[utcDate.getMonth()];
+  let fullMonthStr = FULL_MONTH_NAMES_ES[utcDate.getMonth()];
   let hourMin = "18:00";
   let tzLabel = "GMT-3";
+  let relativeDay: "Hoy" | "Mañana" | null = null;
+
+  const validatedTargetTz = targetTimezone ? resolveValidTimeZone(targetTimezone) || DEFAULT_EVENT_TIMEZONE : null;
 
   try {
-    const tzToUse = targetTimezone || (typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "America/Argentina/Buenos_Aires");
-    
+    const tzToUse =
+      validatedTargetTz ||
+      (typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : DEFAULT_EVENT_TIMEZONE);
+
     const dtf = new Intl.DateTimeFormat("es-ES", {
       weekday: "long",
       day: "numeric",
       month: "short",
       hour: "2-digit",
       minute: "2-digit",
-      hour12: false,
+      hourCycle: "h23",
       timeZone: tzToUse,
     });
 
@@ -108,9 +125,31 @@ export function formatEventDateTime(
     monthStr = (partMap.month || "").replace(".", "").toLowerCase();
     hourMin = `${partMap.hour || "18"}:${partMap.minute || "00"}`;
 
-    // Determine timezone offset label
-    // If client browser has offset
-    if (!targetTimezone && typeof window !== "undefined") {
+    const fullMonthDtf = new Intl.DateTimeFormat("es-ES", {
+      month: "long",
+      timeZone: tzToUse,
+    });
+    const rawFullMonth = fullMonthDtf.format(utcDate);
+    fullMonthStr = rawFullMonth.charAt(0).toUpperCase() + rawFullMonth.slice(1);
+
+    const ymdFmt = new Intl.DateTimeFormat("en-CA", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      timeZone: tzToUse,
+    });
+    const eventYmd = ymdFmt.format(utcDate);
+    const now = new Date();
+    const todayYmd = ymdFmt.format(now);
+    const tomorrowYmd = ymdFmt.format(new Date(now.getTime() + 24 * 60 * 60 * 1000));
+    if (eventYmd === todayYmd) {
+      relativeDay = "Hoy";
+    } else if (eventYmd === tomorrowYmd) {
+      relativeDay = "Mañana";
+    }
+
+    // Determine timezone offset label (kept separate for internal callers)
+    if (!validatedTargetTz && typeof window !== "undefined") {
       const userOffset = utcDate.getTimezoneOffset(); // minutes
       if (userOffset === 180) {
         tzLabel = "GMT-3";
@@ -119,29 +158,35 @@ export function formatEventDateTime(
         const sign = diffHours >= 0 ? "+" : "";
         tzLabel = `GMT${sign}${diffHours}`;
       }
-    } else if (targetTimezone) {
-      // Calculate offset for target timezone
-      const tzOffsetDate = new Date(utcDate.toLocaleString("en-US", { timeZone: targetTimezone }));
+    } else if (validatedTargetTz) {
+      const tzOffsetDate = new Date(utcDate.toLocaleString("en-US", { timeZone: validatedTargetTz }));
       const utcOffsetDate = new Date(utcDate.toLocaleString("en-US", { timeZone: "UTC" }));
       const diffHours = Math.round((tzOffsetDate.getTime() - utcOffsetDate.getTime()) / (1000 * 60 * 60));
       const sign = diffHours >= 0 ? "+" : "";
       tzLabel = `GMT${sign}${diffHours}`;
     }
-  } catch (err) {
+  } catch {
     const weekdayRaw = utcDate.toLocaleDateString("es-ES", { weekday: "long" });
     weekday = weekdayRaw.charAt(0).toUpperCase() + weekdayRaw.slice(1);
     dayNum = utcDate.getDate();
     monthStr = MONTH_NAMES_ES[utcDate.getMonth()];
+    fullMonthStr = FULL_MONTH_NAMES_ES[utcDate.getMonth()];
     hourMin = utcDate.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", hour12: false });
   }
 
-  const timeString = `${hourMin} hs (${tzLabel})`;
+  const timeString = `${hourMin} hs`;
   const dayMonth = `${dayNum} ${monthStr}`;
-  const dateText = `${weekday} ${dayNum} de ${monthStr}. ${timeString}`;
+  const fullDate = relativeDay ?? `${weekday} ${dayNum} de ${fullMonthStr}`;
+  const dateText = relativeDay
+    ? `${relativeDay} · ${timeString}`
+    : `${weekday} ${dayNum} de ${monthStr} · ${timeString}`;
 
   return {
     weekday,
     dayMonth,
+    fullDate,
+    relativeDay,
+    tzLabel,
     day: dayNum,
     month: monthStr,
     timeString,

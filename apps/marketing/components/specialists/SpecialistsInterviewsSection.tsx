@@ -6,6 +6,7 @@ import Link from "next/link";
 
 import { EventItem } from "../events/EventCard";
 import { normalizeCategory, checkIsUpcoming } from "@/lib/eventUtils";
+import { formatEventDateTime } from "@/lib/eventDateUtils";
 
 interface SpecialistsInterviewsSectionProps {
   events?: EventItem[];
@@ -146,30 +147,23 @@ export function SpecialistsInterviewsSection({
     return true;
   };
 
-  // Helper to format upcoming date header
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Helper to format upcoming date header in user's local timezone
   const formatUpcomingDateHeader = (dateStr?: string, timeText?: string) => {
     if (!dateStr) return { tag: "PRÓXIMAMENTE", dateText: "" };
-    try {
-      const d = parseCalendarDate(dateStr);
-      if (!d) return { tag: "PRÓXIMAMENTE", dateText: dateStr };
-
-      const weekdayRaw = d.toLocaleDateString("es-ES", { weekday: "long" });
-      const weekday = weekdayRaw.charAt(0).toUpperCase() + weekdayRaw.slice(1);
-
-      const day = d.getDate();
-      const month = MONTH_NAMES_ES[d.getMonth()];
-
-      const cleanTime = timeText
-        ? timeText.replace(/\s*\([^)]*GMT[^)]*\)/gi, "").replace(/\s*\([^)]*UTC[^)]*\)/gi, "").trim()
-        : "18:00 hs";
-
-      return {
-        tag: "PRÓXIMAMENTE",
-        dateText: `${weekday} ${day} de ${month}. ${cleanTime}`,
-      };
-    } catch {
-      return { tag: "PRÓXIMAMENTE", dateText: dateStr };
-    }
+    const dt = formatEventDateTime(
+      dateStr,
+      timeText,
+      mounted ? undefined : "America/Argentina/Buenos_Aires"
+    );
+    return {
+      tag: "PRÓXIMAMENTE",
+      dateText: dt.dateText,
+    };
   };
 
   // Use dynamic events if present, otherwise fall back to static list

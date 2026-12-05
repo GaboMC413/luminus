@@ -1,19 +1,16 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import type { TurnstileInstance } from "@marsidev/react-turnstile";
 import Image from "next/image";
 import Link from "next/link";
-import { Share2, Check, CalendarPlus, Download, CalendarClock, Video } from "lucide-react";
+import { Share2, Check, CalendarClock, Video } from "lucide-react";
 import { LocationInput } from "@/components/ui/LocationInput";
 import { Button } from "@/components/ui/Button";
+import { PlatformLink, PLATFORM_BASE_URL } from "@/components/ui/PlatformLink";
 import { trackEventInscription } from "@/lib/meta-pixel";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
-import { formatEventDateTime, resolveEventUtcDate } from "@/lib/eventDateUtils";
-import {
-  buildGoogleCalendarUrl,
-  buildIcsContent,
-  downloadIcsFile,
-} from "@platform/lib/calendar/ics";
+import { formatEventDateTime } from "@/lib/eventDateUtils";
 
 interface EventItem {
   id?: string;
@@ -150,13 +147,15 @@ function renderMarkdownContent(text: string) {
 }
 
 export function EventRegistrationSection({ event }: EventRegistrationSectionProps) {
-  const [formData, setFormData] = useState({ firstName: "", lastName: "", email: "", city: "" });
+  const [formData, setFormData] = useState({ firstName: "", lastName: "", email: "", city: "", country: "" });
   const [submitted, setSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isOpenModal, setIsOpenModal] = useState(false);
   const [copied, setCopied] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const coverUrl = event.coverUrl || event.cover_url || "/images/placeholder-event.jpg";
+  const [coverFailed, setCoverFailed] = useState(false);
+  const initialCoverUrl = event.coverUrl?.trim() || event.cover_url?.trim() || "/luminus_events.jpg";
+  const coverUrl = coverFailed ? "/luminus_events.jpg" : initialCoverUrl;
 
   useEffect(() => {
     setMounted(true);
@@ -194,12 +193,25 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
   const [resendSuccess, setResendSuccess] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const turnstileRef = useRef<TurnstileInstance | undefined>(undefined);
+
+  const resolveTurnstileToken = async (): Promise<string | null> => {
+    if (turnstileToken) return turnstileToken;
+    try {
+      const token = await turnstileRef.current?.getResponsePromise(10000);
+      return token ?? null;
+    } catch {
+      return null;
+    }
+  };
 
   const handleOpenModal = () => {
     setSubmitted(false);
     setIsAlreadyRegistered(false);
     setResendSuccess(false);
     setSubmitError(null);
+    setTurnstileToken(null);
+    turnstileRef.current?.reset();
     setIsOpenModal(true);
   };
 
@@ -209,11 +221,20 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
     setIsAlreadyRegistered(false);
     setResendSuccess(false);
     setSubmitError(null);
+    setTurnstileToken(null);
+    turnstileRef.current?.reset();
   };
 
   const handleResendEmail = async () => {
     setIsResending(true);
+    setSubmitError(null);
     try {
+      const token = await resolveTurnstileToken();
+      if (!token) {
+        setSubmitError("No pudimos completar la verificación anti-bot. Recarga la página o desactiva bloqueadores de contenido e intenta nuevamente.");
+        return;
+      }
+
       const res = await fetch("/api/event-inscription", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -231,7 +252,7 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
           youtubeUrl: event.youtube_id ? `https://www.youtube.com/watch?v=${event.youtube_id}` : null,
           eventSlug: event.slug,
           isResend: true,
-          turnstileToken,
+          turnstileToken: token,
           userTimezone: typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "America/Argentina/Buenos_Aires",
         }),
       });
@@ -245,6 +266,8 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
       setSubmitError("Error de conexión al intentar reenviar el correo.");
     } finally {
       setIsResending(false);
+      setTurnstileToken(null);
+      turnstileRef.current?.reset();
     }
   };
 
@@ -256,6 +279,12 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
     setSubmitError(null);
     setResendSuccess(false);
     try {
+      const token = await resolveTurnstileToken();
+      if (!token) {
+        setSubmitError("No pudimos completar la verificación anti-bot. Recarga la página o desactiva bloqueadores de contenido e intenta nuevamente.");
+        return;
+      }
+
       const res = await fetch("/api/event-inscription", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -264,6 +293,7 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
           lastName: formData.lastName,
           email: formData.email,
           city: formData.city,
+          country: formData.country,
           eventId: event.id,
           eventTitle: event.title,
           eventCoverUrl: event.coverUrl || event.cover_url,
@@ -273,7 +303,7 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
           youtubeId: event.youtube_id,
           youtubeUrl: event.youtube_id ? `https://www.youtube.com/watch?v=${event.youtube_id}` : null,
           eventSlug: event.slug,
-          turnstileToken,
+          turnstileToken: token,
           userTimezone: typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "America/Argentina/Buenos_Aires",
         }),
       });
@@ -292,6 +322,8 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
       setSubmitError("No se pudo conectar con el servidor. Inténtalo nuevamente.");
     } finally {
       setIsSubmitting(false);
+      setTurnstileToken(null);
+      turnstileRef.current?.reset();
     }
   };
 
@@ -324,7 +356,9 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
               alt={event.title}
               fill
               priority
+              unoptimized
               sizes="100vw"
+              onError={() => setCoverFailed(true)}
               className="object-cover object-center"
             />
           </div>
@@ -507,7 +541,9 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
                 alt={event.title}
                 fill
                 priority
+                unoptimized
                 sizes="500px"
+                onError={() => setCoverFailed(true)}
                 className="object-cover object-center"
               />
             </div>
@@ -581,6 +617,22 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
                       )}
                     </button>
 
+                    <TurnstileWidget
+                      ref={turnstileRef}
+                      onSuccess={(token) => setTurnstileToken(token)}
+                      onError={() => {
+                        setTurnstileToken(null);
+                        setSubmitError("No pudimos completar la verificación anti-bot. Recarga la página o desactiva bloqueadores de contenido.");
+                      }}
+                      onExpire={() => setTurnstileToken(null)}
+                    />
+
+                    {submitError && (
+                      <div className="w-full p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium text-center">
+                        {submitError}
+                      </div>
+                    )}
+
                     <Link
                       href="/contacto"
                       target="_blank"
@@ -606,59 +658,44 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
                   </div>
                   <h3 className="text-2xl font-normal text-slate-900">¡Inscripción confirmada!</h3>
                   <p className="text-slate-600 text-sm font-light leading-relaxed">
-                    Te has inscripto a <strong className="font-medium text-slate-800">{event.title}</strong>. Te enviamos los detalles de acceso a <strong className="font-medium text-slate-800">{formData.email}</strong>.
+                    Te enviamos los detalles de acceso a <strong className="font-medium text-slate-800">{formData.email}</strong>.
                   </p>
-                  {(() => {
-                    const startUtc = resolveEventUtcDate(event.date, event.time_text);
-                    if (!startUtc) return null;
-                    const calendarInput = {
-                      uid: `event-${event.slug || event.id || startUtc.getTime()}@luminuslatam.com`,
-                      title: event.title,
-                      description: event.speaker_name
-                        ? `Con ${event.speaker_name} - LUMINUS LATAM`
-                        : "Evento de Bienestar LUMINUS",
-                      location: event.location || "Evento online",
-                      url:
-                        (event.youtube_id
-                          ? `https://www.youtube.com/watch?v=${event.youtube_id}`
-                          : null) ||
-                        (typeof window !== "undefined" ? window.location.href : "https://luminuslatam.com"),
-                      startUtc,
-                      endUtc: new Date(startUtc.getTime() + 60 * 60 * 1000),
-                    };
-                    return (
-                      <div className="flex flex-wrap items-center justify-center gap-2.5 w-full mt-1">
-                        <a
-                          href={buildGoogleCalendarUrl(calendarInput)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-sm font-medium transition-colors"
-                        >
-                          <CalendarPlus className="w-4 h-4" />
-                          <span>Google Calendar</span>
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            downloadIcsFile(
-                              `${event.slug || "evento-luminus"}.ics`,
-                              buildIcsContent(calendarInput)
-                            )
-                          }
-                          className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-sm font-medium transition-colors cursor-pointer"
-                        >
-                          <Download className="w-4 h-4" />
-                          <span>Descargar .ics</span>
-                        </button>
-                      </div>
-                    );
-                  })()}
-                  <button
-                    onClick={handleCloseModal}
-                    className="mt-1 w-full h-12 px-8 bg-black hover:bg-slate-800 text-white rounded-2xl text-base font-normal transition-colors text-center cursor-pointer flex items-center justify-center shadow-sm"
-                  >
-                    Cerrar
-                  </button>
+                  <div className="w-full rounded-2xl bg-slate-50 border border-slate-200 overflow-hidden flex flex-col items-center text-center mt-1">
+                    <div className="w-full pt-4 px-6 flex justify-center">
+                      <Image
+                        src="/Photos/Luminus app - buscar especialistas y comunidad.png"
+                        alt="Plataforma LUMINUS"
+                        width={220}
+                        height={130}
+                        className="w-full max-w-[200px] h-auto object-contain"
+                        unoptimized
+                      />
+                    </div>
+                    <div className="p-4 pt-2 flex flex-col gap-1">
+                      <h4 className="text-sm font-semibold text-slate-900">
+                        Conoce la plataforma de LUMINUS
+                      </h4>
+                      <p className="text-xs font-light text-slate-600 leading-relaxed">
+                        Sigue tu camino de bienestar con especialistas y contenidos en un solo lugar.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="w-full flex flex-col gap-2.5 mt-1">
+                    <PlatformLink
+                      href={`${PLATFORM_BASE_URL}/unirme`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full h-12 px-8 bg-black hover:bg-slate-800 text-white rounded-2xl text-base font-normal transition-colors text-center flex items-center justify-center"
+                    >
+                      Registrarme en LUMINUS
+                    </PlatformLink>
+                    <button
+                      onClick={handleCloseModal}
+                      className="w-full h-11 px-8 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium transition-colors text-center cursor-pointer flex items-center justify-center"
+                    >
+                      Cerrar
+                    </button>
+                  </div>
                 </div>
               )
             ) : (
@@ -724,13 +761,24 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
                     label="Ciudad *"
                     placeholder="Ingresa tu ciudad"
                     required
-                    defaultValue={formData.city}
-                    onSelect={({ city }) => setFormData((prev) => ({ ...prev, city }))}
+                    defaultValue={
+                      formData.country && formData.country.toLowerCase() !== formData.city.toLowerCase()
+                        ? `${formData.city}, ${formData.country}`
+                        : formData.city
+                    }
+                    onSelect={({ city, country }) =>
+                      setFormData((prev) => ({ ...prev, city, country: country || "" }))
+                    }
                   />
                 </div>
 
                 <TurnstileWidget
+                  ref={turnstileRef}
                   onSuccess={(token) => setTurnstileToken(token)}
+                  onError={() => {
+                    setTurnstileToken(null);
+                    setSubmitError("No pudimos completar la verificación anti-bot. Recarga la página o desactiva bloqueadores de contenido.");
+                  }}
                   onExpire={() => setTurnstileToken(null)}
                 />
 
@@ -745,7 +793,7 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
                   disabled={isSubmitting}
                   className="w-full mt-1 h-12 px-8 bg-black hover:bg-slate-800 disabled:opacity-50 text-white font-normal rounded-2xl text-base transition-colors text-center cursor-pointer flex items-center justify-center shadow-sm"
                 >
-                  {isSubmitting ? "Procesando..." : "Confirmar inscripción"}
+                  {isSubmitting ? "Inscribiendo..." : "Inscribirme"}
                 </button>
               </form>
             )}

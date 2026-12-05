@@ -40,6 +40,7 @@ import {
 } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { getDbEvents } from "@/lib/events";
+import { LocalEventDateText } from "@/components/events/LocalEventDateText";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -216,6 +217,12 @@ export default async function LinksPage() {
           const eventSlug = nextEvent.slug || nextEvent.id;
           const coverUrl = nextEvent.coverUrl || nextEvent.cover_url || "/placeholder-video.jpg";
           const metaText = formatUpcomingMeta(nextEvent.date, nextEvent.timeText || nextEvent.time_text);
+          const isoDate =
+            nextEvent.date instanceof Date
+              ? nextEvent.date.toISOString()
+              : nextEvent.date
+                ? String(nextEvent.date)
+                : null;
 
           return (
             <div className="w-full bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-2xl overflow-hidden transition-colors flex flex-col shadow-none">
@@ -237,7 +244,11 @@ export default async function LinksPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   {metaText && (
                     <span className="text-xs font-semibold text-slate-900">
-                      {metaText}
+                      <LocalEventDateText
+                        date={isoDate}
+                        timeText={nextEvent.timeText || nextEvent.time_text}
+                        fallback={metaText}
+                      />
                     </span>
                   )}
                   <span className="inline-flex items-center px-2.5 py-1 bg-white text-slate-700 rounded-full text-xs font-medium border border-slate-200">
