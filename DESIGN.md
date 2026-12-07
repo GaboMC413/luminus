@@ -26,7 +26,7 @@ Typography is divided strictly by cognitive role:
 * **Content & Prose Font**: **Inter** (`font-sans`)
   * Reserved for: Body text, Post content, Descriptions, Subtitles, Help text, and Metadata timestamps.
 
-### 2.2 The 6-Tier Typography Scale
+### 2.2 Typography Scale
 
 | Semantic Token | Font Family | Size / Line-Height | Weight | Tracking | Usage & Where it Applies |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -35,6 +35,8 @@ Typography is divided strictly by cognitive role:
 | **`text-title-section`**| Jakarta | `13px`–`14px` / `20px` | `font-semibold` (600) | `normal` | Card headers, block titles. Softer and smaller than usernames to eliminate visual competition. |
 | **`text-body`** | Inter | `14px` / `22px` | `font-normal` (400)| `normal` | General readable copy, descriptions, post text, terms. |
 | **`text-label`** | Jakarta | `12px` / `16px` | `font-semibold` (600)| `normal` | Input field labels (`EditableField`), button action labels, tab items. |
+| **`text-form-label`** | Jakarta | `14px` / `20px` | `font-semibold` (600)| `normal` | Visible labels on sign-up and other data-entry fields. |
+| **`text-input`** | Inter | `16px` / `24px` mobile, `14px` / `20px` from `sm` | `font-normal` (400) | `normal` | Entered and selected values in form controls. |
 | **`text-meta`** | Inter | `11px` / `15px` | `font-medium` (500)| `normal` | Auxiliary context, timestamps ("Hace 2h"), input hints, checklist criteria. |
 
 ---
@@ -125,7 +127,7 @@ All data entry fields across **Sign-in**, **Sign-up**, **Specialist Onboarding**
 ```
 ┌────────────────────────────────────────────────────────┐
 │ LABEL CONTAINER                                        │
-│ font-jakarta text-xs font-semibold text-slate-700      │
+│ text-form-label (14px Jakarta Semi-Bold)               │
 │ [ Nombre de pila ]                             * req   │
 ├────────────────────────────────────────────────────────┤
 │ INPUT BOX (Locked to 44px / h-11)                      │
@@ -133,7 +135,7 @@ All data entry fields across **Sign-in**, **Sign-up**, **Specialist Onboarding**
 │ • Border:      border border-slate-200                 │
 │ • Radius:      rounded-xl                              │
 │ • Background:  bg-white (or bg-slate-50 when disabled) │
-│ • Text:        font-sans text-xs sm:text-sm            │
+│ • Text:        text-input (16px mobile, 14px sm+)       │
 │ • Color:       text-slate-900                          │
 │ • Placeholder: placeholder:text-slate-400              │
 │ • Focus State: focus:border-slate-400 focus:ring-1     │
@@ -151,6 +153,7 @@ All data entry fields across **Sign-in**, **Sign-up**, **Specialist Onboarding**
 * **Component Path**: `@/components/ui/InputField.tsx`
 * **Use for**: Email, Password, First/Last Name, Profession, Postal Code, Numbers, URLs.
 * **Built-in Capabilities**:
+  * **Mobile Readability**: Use `text-form-label` for 14px visible field labels and `text-input` for entered values. Inputs render at 16px on mobile to prevent iOS Safari zoom on focus, and 14px at `sm` and above.
   * **Password Toggle**: When `type="password"`, automatically renders the eye toggle icon (`Eye` / `EyeOff` from `lucide-react`) at `right-3.5`.
   * **Icon Support**: Accepts `rightIcon` slot with standard `w-4 h-4 text-slate-400`.
   * **Error Handling**: Pass `error="Mensaje de error"`. Automatically paints `border-rose-500` and renders the error message below.

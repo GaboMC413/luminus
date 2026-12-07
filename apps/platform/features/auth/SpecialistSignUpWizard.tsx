@@ -107,6 +107,7 @@ export default function SpecialistSignUpWizard() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [authMessage, setAuthMessage] = useState({ text: "", type: "" });
+  const [submissionError, setSubmissionError] = useState("");
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const turnstileRef = useRef<TurnstileInstance | undefined>(undefined);
   const [existingAccountEmail, setExistingAccountEmail] = useState<string | null>(null);
@@ -409,6 +410,7 @@ export default function SpecialistSignUpWizard() {
 
   // Final Application Submission (Step 7)
   const handleSubmit = async () => {
+    setSubmissionError("");
     setLoading(true);
     try {
       let uploadedResume: Awaited<ReturnType<typeof uploadResume>> | null = null;
@@ -417,8 +419,7 @@ export default function SpecialistSignUpWizard() {
           uploadedResume = await uploadResume(resumeFile);
         } catch (uploadErr: any) {
           console.error("Resume upload failed:", uploadErr);
-          alert(uploadErr.message || "Error al subir el currículum. Por favor intenta de nuevo.");
-          setLoading(false);
+          setSubmissionError(uploadErr.message || "Error al subir el currículum. Por favor intenta de nuevo.");
           return;
         }
       }
@@ -490,7 +491,7 @@ export default function SpecialistSignUpWizard() {
 
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        alert(data.message || "Error al enviar la aplicación.");
+        setSubmissionError(data.message || "Error al enviar la aplicación. Intenta nuevamente.");
         return;
       }
 
@@ -500,7 +501,7 @@ export default function SpecialistSignUpWizard() {
       goToStep(8); // Go to thank you / success screen
     } catch (err) {
       console.error("Failed to submit application:", err);
-      alert("Error de conexión al enviar la aplicación.");
+      setSubmissionError("Error de conexión al enviar la aplicación. Intenta nuevamente.");
     } finally {
       setLoading(false);
     }
@@ -528,7 +529,7 @@ export default function SpecialistSignUpWizard() {
       />
 
       {/* 2. Main Wizard Pane */}
-      <div className="flex-grow flex flex-col pt-14 lg:pt-0 min-h-0 overflow-y-auto" ref={scrollContainerRef}>
+      <div className={`flex-grow flex flex-col ${step === 8 ? "pt-14" : "pt-0"} lg:pt-0 min-h-0 overflow-y-auto`} ref={scrollContainerRef}>
         <div
           className="flex-grow flex flex-col items-center justify-center py-6 md:py-10 px-4 md:px-8"
         >
@@ -597,9 +598,14 @@ export default function SpecialistSignUpWizard() {
                   className="flex flex-col w-full gap-3"
                 >
                   <InputField
+                    id="specialist-signup-email"
+                    name="email"
+                    label="Correo electrónico"
                     type="email"
                     required
-                    placeholder="Correo electrónico"
+                    autoComplete="email"
+                    inputMode="email"
+                    spellCheck={false}
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value);
@@ -610,9 +616,12 @@ export default function SpecialistSignUpWizard() {
 
                   <div className="flex flex-col gap-2">
                     <InputField
+                      id="specialist-signup-password"
+                      name="new-password"
+                      label="Contraseña"
                       type="password"
                       required
-                      placeholder="Contraseña (mínimo 8 caracteres)"
+                      autoComplete="new-password"
                       value={password}
                       onChange={(e) => {
                         setPassword(e.target.value);
@@ -622,6 +631,7 @@ export default function SpecialistSignUpWizard() {
                       onTogglePassword={() => setShowPassword(!showPassword)}
                     />
 
+                    <p className="text-meta text-slate-500">Usa 8 caracteres, una letra y un número.</p>
                     {password.length > 0 && (
                       <div className="flex flex-wrap gap-x-3 gap-y-1 text-meta">
                         <span className={`flex items-center gap-1.5 ${hasMinLength ? "text-emerald-600 font-medium" : "text-slate-400"}`}>
@@ -665,7 +675,7 @@ export default function SpecialistSignUpWizard() {
                   )}
 
                   {authMessage.text && (
-                    <div className="p-3 bg-rose-50 border border-rose-200/80 rounded-xl text-meta text-rose-600">
+                    <div role="alert" aria-live="polite" className="p-3 bg-rose-50 border border-rose-200/80 rounded-xl text-meta text-rose-600">
                       {authMessage.text}
                     </div>
                   )}
@@ -827,6 +837,8 @@ export default function SpecialistSignUpWizard() {
 
             {/* Paso 7: Cursos y Talleres (Step5Courses) */}
             {step === 7 && (
+              <>
+              {submissionError && <p role="alert" aria-live="polite" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-body text-rose-700">{submissionError}</p>}
               <Step5Courses
                 coursesChoice={coursesChoice}
                 setCoursesChoice={setCoursesChoice}
@@ -839,6 +851,7 @@ export default function SpecialistSignUpWizard() {
                 onSubmit={handleSubmit}
                 onBack={() => goToStep(6)}
               />
+              </>
             )}
 
             {/* Paso 8: Confirmación & Éxito (OnboardingSuccessModal) */}

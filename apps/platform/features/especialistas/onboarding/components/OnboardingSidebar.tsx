@@ -41,7 +41,21 @@ export function OnboardingSidebar({
   const showStepper = !isCheckingStatus && !hideStepper && step <= totalSteps;
 
   return (
-    <div
+    <>
+      {showStepper && (
+        <div className="w-full px-4 pt-4 lg:hidden" aria-label={`Paso ${step} de ${totalSteps}: ${stepsList.find((item) => item.num === step)?.label || "Registro"}`}>
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <span className="text-label font-semibold text-slate-900">
+              Paso {step} de {totalSteps}: {stepsList.find((item) => item.num === step)?.label}
+            </span>
+            <span className="text-meta text-slate-500">{Math.round((step / totalSteps) * 100)}%</span>
+          </div>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuemin={1} aria-valuemax={totalSteps} aria-valuenow={step}>
+            <div className="h-full bg-slate-900 transition-all" style={{ width: `${(step / totalSteps) * 100}%` }} />
+          </div>
+        </div>
+      )}
+      <div
       className={`hidden lg:flex lg:sticky ${
         hasNavbar ? "lg:top-[64px] lg:h-[calc(100vh-64px)]" : "lg:top-0 lg:h-screen"
       } lg:w-80 xl:w-96 bg-white border-r border-slate-200/90 shrink-0 flex-col items-start py-10 px-8 z-40 transition-all duration-300 overflow-hidden relative`}
@@ -125,7 +139,8 @@ export function OnboardingSidebar({
           </p>
         )}
       </div>
-    </div>
+      </div>
+    </>
   );
 }
 

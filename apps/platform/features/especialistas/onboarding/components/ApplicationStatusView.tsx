@@ -6,18 +6,21 @@ import { Button } from "@/components/ui/Button";
 import { CheckCircle2, Clock } from "lucide-react";
 
 interface ApplicationStatusViewProps {
-  status?: "pending_review" | "approved";
+  status?: "pending_review" | "approved" | "rejected";
   createdAt?: string | null;
   email?: string | null;
+  onReapply?: () => void;
 }
 
 export function ApplicationStatusView({
   status = "pending_review",
   createdAt,
   email,
+  onReapply,
 }: ApplicationStatusViewProps) {
   const router = useRouter();
   const isApproved = status === "approved";
+  const isRejected = status === "rejected";
 
   const formattedDate = createdAt
     ? new Date(createdAt).toLocaleDateString("es-ES", {
@@ -33,12 +36,13 @@ export function ApplicationStatusView({
         <h1 className="text-title-page text-slate-900">
           {isApproved
             ? "Ya formas parte de la Red de Especialistas"
-            : "Tu aplicación está en revisión"}
+            : isRejected ? "Tu aplicación no fue aprobada" : "Tu aplicación está en revisión"}
         </h1>
         <p className="text-body text-slate-600">
           {isApproved
             ? "Tu perfil profesional está activo en LUMINUS."
-            : "Nuestro Consejo de Expertos está evaluando tu perfil profesional."}
+            : isRejected ? "Puedes revisar y enviar una nueva aplicación cuando estés listo."
+              : "Nuestro Consejo de Expertos está evaluando tu perfil profesional."}
         </p>
       </div>
 
@@ -47,6 +51,8 @@ export function ApplicationStatusView({
           <p>
             Desde tu perfil puedes editar tus áreas de acompañamiento, configurar tus horarios de sesiones introductorias, publicar espacios de atención y compartir talleres o cursos.
           </p>
+        ) : isRejected ? (
+          <p>Gracias por tu interés en formar parte de la red. Puedes actualizar tu información y volver a postularte.</p>
         ) : (
           <>
             <p>
@@ -67,6 +73,11 @@ export function ApplicationStatusView({
               <>
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                 <span>Aprobada</span>
+              </>
+            ) : isRejected ? (
+              <>
+                <CheckCircle2 className="w-4 h-4 text-slate-500" />
+                <span>No aprobada</span>
               </>
             ) : (
               <>
@@ -111,6 +122,15 @@ export function ApplicationStatusView({
               className="w-full sm:w-auto px-5"
             >
               Ver directorio
+            </Button>
+          </>
+        ) : isRejected ? (
+          <>
+            <Button onClick={onReapply} variant="primary" className="w-full sm:w-auto px-6">
+              Enviar nueva aplicación
+            </Button>
+            <Button onClick={() => router.push("/especialistas")} variant="secondary" className="w-full sm:w-auto px-5">
+              Volver a especialistas
             </Button>
           </>
         ) : (

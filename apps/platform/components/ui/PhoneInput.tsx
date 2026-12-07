@@ -21,6 +21,8 @@ const getCountryMaxLength = (countryCode: string): number => {
 };
 
 interface PhoneInputProps {
+  id?: string;
+  name?: string;
   value: string;
   onChange: (value: string) => void;
   phoneCountry: { code: string; dial: string; name: string; priority?: boolean };
@@ -31,6 +33,8 @@ interface PhoneInputProps {
 }
 
 export function PhoneInput({
+  id,
+  name = "tel",
   value,
   onChange,
   phoneCountry,
@@ -236,7 +240,7 @@ export function PhoneInput({
         disabled
           ? "bg-slate-50 border-slate-200/90 text-slate-600 pointer-events-none cursor-default"
           : "bg-white border-slate-200 focus-within:border-slate-900 focus-within:ring-1 focus-within:ring-slate-900"
-      } border rounded-xl transition-colors flex items-center relative text-xs sm:text-sm font-sans ${className} ${
+      } border rounded-xl transition-colors flex items-center relative text-input ${className} ${
         error ? "!border-rose-500 !ring-1 !ring-rose-500" : ""
       }`}
     >
@@ -295,12 +299,14 @@ export function PhoneInput({
       </div>
 
       <input
+        id={id}
+        name={name}
         type="tel"
         placeholder="Número de celular"
         value={value}
         disabled={disabled}
         onChange={(e) => handleNumberChange(e.target.value)}
-        className={`flex-1 bg-transparent px-1 outline-none text-xs sm:text-sm font-normal placeholder:text-slate-400 h-full font-sans ${
+        className={`flex-1 bg-transparent px-1 outline-none text-input font-normal placeholder:text-slate-400 h-full ${
           disabled ? "text-slate-600 cursor-default" : "text-slate-900"
         }`}
         enterKeyHint="done"

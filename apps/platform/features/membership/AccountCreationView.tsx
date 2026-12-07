@@ -23,6 +23,8 @@ export default function AccountCreationView() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
   const [emailExists, setEmailExists] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const turnstileRef = useRef<TurnstileInstance | undefined>(undefined);
@@ -79,15 +81,17 @@ export default function AccountCreationView() {
   const handleCreateAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+    setEmailError(null);
+    setPasswordError(null);
     setEmailExists(false);
 
     if (!email || !email.includes("@")) {
-      setErrorMessage("Por favor ingresa un correo electrónico válido.");
+      setEmailError("Por favor ingresa un correo electrónico válido.");
       return;
     }
 
     if (!isPasswordValid) {
-      setErrorMessage("La contraseña debe cumplir con todos los requisitos de seguridad.");
+      setPasswordError("La contraseña debe cumplir con todos los requisitos de seguridad.");
       return;
     }
 
@@ -125,7 +129,7 @@ export default function AccountCreationView() {
       if (!response.ok) {
         if (data.code === "EMAIL_EXISTS" || response.status === 409) {
           setEmailExists(true);
-          setErrorMessage("Ya existe una cuenta con este correo.");
+          setEmailError("Ya existe una cuenta con este correo.");
         } else {
           setErrorMessage(data.message || "No pudimos crear la cuenta. Intenta nuevamente.");
         }
@@ -173,7 +177,7 @@ export default function AccountCreationView() {
                   type="button"
                   variant="secondary"
                   onClick={handleGoogleSignUp}
-                  className="gap-3"
+                  className="w-full gap-3"
                 >
                   <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
                     <path
@@ -201,7 +205,7 @@ export default function AccountCreationView() {
                   type="button"
                   variant="secondary"
                   onClick={handleFacebookSignUp}
-                  className="gap-3"
+                  className="w-full gap-3"
                 >
                   <svg className="w-4 h-4 shrink-0 fill-[#1877F2]" viewBox="0 0 24 24">
                     <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
@@ -223,35 +227,54 @@ export default function AccountCreationView() {
                 <form onSubmit={handleCreateAccount} className="flex flex-col gap-3">
                   {/* Email Field */}
                   <InputField
+                    id="signup-email"
+                    name="email"
+                    label="Correo electrónico"
                     type="email"
+                    autoComplete="email"
+                    inputMode="email"
+                    spellCheck={false}
                     required
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value);
+                      setEmailError(null);
                       setErrorMessage(null);
                       setEmailExists(false);
                     }}
-                    placeholder="Correo electrónico"
+                    error={emailError ?? undefined}
                   />
+                  {emailExists && (
+                    <Link
+                      href={`/iniciar-sesion?email=${encodeURIComponent(email)}`}
+                      className="-mt-1 text-sm font-semibold text-slate-700 underline underline-offset-2 hover:text-slate-900"
+                    >
+                      Inicia sesión con esta cuenta
+                    </Link>
+                  )}
 
                   {/* Password Field */}
                   <div className="flex flex-col gap-2">
                     <InputField
+                      id="signup-password"
+                      name="password"
+                      label="Contraseña"
                       type="password"
+                      autoComplete="new-password"
                       required
+                      error={passwordError ?? undefined}
                       showPassword={showPassword}
                       onTogglePassword={() => setShowPassword(!showPassword)}
                       value={password}
                       onChange={(e) => {
                         setPassword(e.target.value);
+                        setPasswordError(null);
                         setErrorMessage(null);
                       }}
-                      placeholder="Contraseña (mínimo 8 caracteres)"
                     />
 
                     {/* Password Requirements Checklist */}
-                    {password.length > 0 && (
-                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px]">
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-meta">
                         <span className={`flex items-center gap-1.5 ${hasMinLength ? "text-emerald-600 font-medium" : "text-slate-400"}`}>
                           {hasMinLength ? (
                             <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" strokeWidth={2.5} />
@@ -276,22 +299,13 @@ export default function AccountCreationView() {
                           )}
                           Un número
                         </span>
-                      </div>
-                    )}
+                    </div>
                   </div>
 
                   {/* Error Message & Existing Account Prompt */}
                   {errorMessage && (
-                    <div className="p-3 bg-red-50 border border-red-100 rounded-xl text-xs text-red-600 flex flex-col gap-1">
+                    <div role="alert" aria-live="polite" className="p-3 bg-rose-50 border border-rose-200/80 rounded-xl text-sm text-rose-600 flex flex-col gap-1">
                       <span>{errorMessage}</span>
-                      {emailExists && (
-                        <Link
-                          href={`/iniciar-sesion?email=${encodeURIComponent(email)}`}
-                          className="font-semibold text-red-700 underline underline-offset-2 hover:text-red-900"
-                        >
-                          Ya existe una cuenta con este correo. Iniciar sesión.
-                        </Link>
-                      )}
                     </div>
                   )}
 
@@ -300,6 +314,7 @@ export default function AccountCreationView() {
                     type="submit"
                     variant="primary"
                     disabled={loading}
+                    className="w-full"
                   >
                     {loading ? "Creando cuenta..." : "Crear mi cuenta"}
                   </Button>

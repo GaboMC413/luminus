@@ -25,14 +25,15 @@ export function StepperNav({
   className = "",
 }: StepperNavProps) {
   return (
-    <div className={`flex justify-between items-center gap-3 mt-8 pt-4 border-t border-slate-100 ${className}`}>
-      <div>
+    <div className={`flex flex-col items-stretch gap-3 mt-8 pt-4 border-t border-slate-100 sm:flex-row sm:items-center sm:justify-between ${className}`}>
+      <div className="min-w-0">
         {showBack && onBack ? (
           <Button
             type="button"
             variant="back"
             onClick={onBack}
             disabled={loading}
+            className="min-h-11 w-full sm:w-auto"
           >
             {backLabel}
           </Button>
@@ -44,7 +45,7 @@ export function StepperNav({
         variant="primary"
         onClick={onNext}
         disabled={disabled || loading}
-        className="px-6"
+        className="min-h-11 w-full px-4 sm:w-auto sm:px-6"
       >
         {loading ? "Cargando..." : nextLabel}
       </Button>

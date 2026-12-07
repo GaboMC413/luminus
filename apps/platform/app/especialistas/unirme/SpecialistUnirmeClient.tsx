@@ -42,24 +42,25 @@ export default function SpecialistUnirmeClient() {
   const [checkingStatus, setCheckingStatus] = useState(true);
   const [appStatus, setAppStatus] = useState<AppStatusData | null>(null);
   const [errorField, setErrorField] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState("");
+  const [submissionError, setSubmissionError] = useState("");
 
-  // Check application status on mount
-  useEffect(() => {
-    async function checkAppStatus() {
-      try {
-        const res = await fetch("/api/especialistas/application-status");
-        if (res.ok) {
-          const data = await res.json();
-          setAppStatus(data);
-        }
-      } catch (err) {
-        console.error("Error checking application status:", err);
-      } finally {
-        setCheckingStatus(false);
-      }
+  const checkAppStatus = async () => {
+    setCheckingStatus(true);
+    setStatusError("");
+    try {
+      const res = await fetch("/api/especialistas/application-status");
+      if (!res.ok) throw new Error("No pudimos revisar el estado de tu aplicación.");
+      setAppStatus(await res.json());
+    } catch (err) {
+      console.error("Error checking application status:", err);
+      setStatusError("No pudimos revisar si ya tienes una aplicación. Intenta nuevamente.");
+    } finally {
+      setCheckingStatus(false);
     }
-    checkAppStatus();
-  }, []);
+  };
+
+  useEffect(() => { void checkAppStatus(); }, []);
 
   const goToStep = (targetStep: number) => {
     setStep(targetStep);
@@ -125,6 +126,7 @@ export default function SpecialistUnirmeClient() {
 
   // Submission handler
   const handleSubmit = async () => {
+    setSubmissionError("");
     setLoading(true);
     try {
       let uploadedResume: Awaited<ReturnType<typeof uploadResume>> | null = null;
@@ -133,8 +135,7 @@ export default function SpecialistUnirmeClient() {
           uploadedResume = await uploadResume(resumeFile);
         } catch (uploadErr: any) {
           console.error("Resume upload failed:", uploadErr);
-          alert(uploadErr.message || "Error al subir el currículum. Por favor intenta de nuevo.");
-          setLoading(false);
+          setSubmissionError(uploadErr.message || "Error al subir el currículum. Por favor intenta de nuevo.");
           return;
         }
       }
@@ -207,21 +208,21 @@ export default function SpecialistUnirmeClient() {
 
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        alert(data.message || "Error al enviar la aplicación.");
+        setSubmissionError(data.message || "Error al enviar la aplicación. Intenta nuevamente.");
         return;
       }
 
       goToStep(6);
     } catch (err) {
       console.error("Failed to submit application:", err);
-      alert("Error de conexión al enviar la aplicación.");
+      setSubmissionError("Error de conexión al enviar la aplicación. Intenta nuevamente.");
     } finally {
       setLoading(false);
     }
   };
 
   const hasTerminalStatus =
-    appStatus?.status === "pending_review" || appStatus?.status === "approved";
+    appStatus?.status === "pending_review" || appStatus?.status === "approved" || appStatus?.status === "rejected";
 
   return (
     <div className="flex-grow w-full bg-slate-50 flex flex-col lg:flex-row font-sans text-slate-800">
@@ -254,11 +255,23 @@ export default function SpecialistUnirmeClient() {
                 </div>
                 <Skeleton className="h-12 w-full rounded-xl" />
               </div>
+            ) : statusError ? (
+              <div className="flex flex-col gap-4 rounded-xl border border-rose-200 bg-white p-5">
+                <p role="alert" className="text-body text-rose-700">{statusError}</p>
+                <button type="button" onClick={() => void checkAppStatus()} className="min-h-11 w-full rounded-xl bg-slate-900 px-4 font-semibold text-white sm:w-auto">
+                  Reintentar
+                </button>
+              </div>
             ) : hasTerminalStatus ? (
               <ApplicationStatusView
-                status={appStatus?.status === "approved" ? "approved" : "pending_review"}
+                status={appStatus?.status === "approved" ? "approved" : appStatus?.status === "rejected" ? "rejected" : "pending_review"}
                 createdAt={appStatus?.createdAt}
                 email={appStatus?.email}
+                onReapply={() => {
+                  setAppStatus({ hasApplication: false, status: null });
+                  setStep(1);
+                  setMaxVisitedStep(1);
+                }}
               />
             ) : (
               <>
@@ -369,6 +382,8 @@ export default function SpecialistUnirmeClient() {
                 )}
 
                 {step === 5 && (
+                  <>
+                  {submissionError && <p role="alert" aria-live="polite" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-body text-rose-700">{submissionError}</p>}
                   <Step5Courses
                     coursesChoice={coursesChoice}
                     setCoursesChoice={setCoursesChoice}
@@ -381,6 +396,7 @@ export default function SpecialistUnirmeClient() {
                     onSubmit={handleSubmit}
                     onBack={() => goToStep(4)}
                   />
+                  </>
                 )}
 
                 {step === 6 && <OnboardingSuccessModal />}

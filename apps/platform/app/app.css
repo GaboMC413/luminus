@@ -415,7 +415,17 @@ body.mobile-viewport-height-override div.w-full.h-\[100svh\] {
     @apply font-jakarta text-xs font-semibold text-slate-700 leading-none select-none;
   }
 
-  /* 6. Meta: Auxiliary, Timestamps, Hints (11px Inter Medium) */
+  /* 6. Form labels: Larger labels for easier mobile scanning and focus */
+  .text-form-label {
+    @apply font-jakarta text-sm font-semibold text-slate-700 leading-normal select-none;
+  }
+
+  /* 7. Form Input: Entered values (16px Inter on mobile, 14px on larger screens) */
+  .text-input {
+    @apply font-sans text-base sm:text-sm;
+  }
+
+  /* 8. Meta: Auxiliary, Timestamps, Hints (11px Inter Medium) */
   .text-meta {
     @apply font-sans text-[11px] text-slate-400 font-medium leading-normal;
   }

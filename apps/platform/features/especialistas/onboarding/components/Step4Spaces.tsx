@@ -277,11 +277,11 @@ export function Step4Spaces({
       </div>
 
       {/* Footer Actions */}
-      <div className="flex justify-between items-center gap-3 mt-8 pt-2">
-        <Button onClick={onBack} variant="back">
+      <div className="flex flex-col items-stretch gap-3 mt-8 pt-2 sm:flex-row sm:items-center sm:justify-between">
+        <Button onClick={onBack} variant="back" className="min-h-11 w-full sm:w-auto">
           Atrás
         </Button>
-        <Button onClick={handleNextStep4} variant="primary" className="!w-auto px-6 gap-2">
+        <Button onClick={handleNextStep4} variant="primary" className="min-h-11 w-full gap-2 px-4 sm:!w-auto sm:px-6">
           Continuar
         </Button>
       </div>
