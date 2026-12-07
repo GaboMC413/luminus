@@ -778,6 +778,7 @@ function PlatformContent({ initialData }: { initialData?: InicioInitialData }) {
                       <Fragment key={post.id}>
                         <PostCard
                           post={post}
+                          deferVideoPlayback
                           currentUserProfile={currentUserProfile}
                           onDeletePost={handleDeletePost}
                           onEditPost={handleEditPost}

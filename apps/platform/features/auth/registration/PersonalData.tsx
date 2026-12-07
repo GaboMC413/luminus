@@ -349,32 +349,39 @@ export function PersonalData({
         {/* 2. Names */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <InputField
+            id="specialist-first-name"
+            name="given-name"
+            label="Nombre"
             type="text"
             value={firstName || ""}
             onChange={(e) => {
               setFirstName(capitalizeName(e.target.value));
               if (errorMessage) setErrorMessage(null);
             }}
-            placeholder="Nombre"
             autoComplete="given-name"
           />
 
           <InputField
+            id="specialist-last-name"
+            name="family-name"
+            label="Apellido"
             type="text"
             value={lastName || ""}
             onChange={(e) => {
               setLastName(capitalizeName(e.target.value));
               if (errorMessage) setErrorMessage(null);
             }}
-            placeholder="Apellido"
             autoComplete="family-name"
           />
         </div>
 
         {/* 3. Location */}
         <LocationInput
+          id="specialist-location"
+          name="address-level2"
+          label="Ciudad y país"
+          autoComplete="address-level2"
           defaultValue={initialLocation}
-          placeholder="Ciudad y País"
           onSelect={({ city: selectedCity, country: selectedCountry, countryCode }) => {
             const cleanCity = (selectedCity || "").split(",")[0].trim();
             setCity(cleanCity);
@@ -398,7 +405,11 @@ export function PersonalData({
         />
 
         {/* 4. Phone Number */}
-        <PhoneInput
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="specialist-phone" className="text-form-label">Teléfono</label>
+          <PhoneInput
+          id="specialist-phone"
+          name="tel"
           value={phone || ""}
           onChange={(newNumber) => {
             setPhone(newNumber);
@@ -413,12 +424,13 @@ export function PersonalData({
             }
           }
           onCountryChange={(matched) => setPhoneCountry(matched)}
-        />
+          />
+        </div>
 
         {/* 5. Birthdate */}
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
-            <span className="text-label text-slate-700">Fecha de nacimiento</span>
+            <span className="text-form-label">Fecha de nacimiento</span>
             <span className="text-meta text-slate-400">Mayor de 18 años</span>
           </div>
           <div className="grid grid-cols-3 gap-2">

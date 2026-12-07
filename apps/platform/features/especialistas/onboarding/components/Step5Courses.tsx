@@ -154,15 +154,15 @@ export function Step5Courses({
       </div>
 
       <div className="flex flex-col gap-3 mt-8 pt-2">
-        <div className="flex justify-between items-center gap-3">
-          <Button onClick={onBack} variant="back">
+        <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <Button onClick={onBack} variant="back" className="min-h-11 w-full sm:w-auto">
             Atrás
           </Button>
           <Button
             onClick={handleStep5Submit}
             disabled={loading || !isFormValid}
             variant="primary"
-            className="!w-auto px-6 gap-2 font-bold font-jakarta"
+            className="min-h-11 w-full gap-2 px-3 font-bold font-jakarta sm:!w-auto sm:px-6"
           >
             {loading ? "Enviando..." : "Enviar aplicación"}
             {!loading && <ChevronRight className="w-4 h-4 ml-1" />}

@@ -28,11 +28,13 @@ export const InputField = React.forwardRef<HTMLInputElement, InputFieldProps>(({
   ...props 
 }, ref) => {
   const isPassword = type === 'password';
+  const errorId = id ? `${id}-error` : undefined;
+  const describedBy = [props['aria-describedby'], errorId].filter(Boolean).join(' ') || undefined;
 
   const defaultStyles = variant === 'bordered'
     ? `w-full h-11 px-3.5 bg-white border ${
         error ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500' : 'border-slate-200 focus:border-slate-400 focus:ring-1 focus:ring-slate-400/20'
-      } rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none transition-colors font-sans text-xs sm:text-sm disabled:bg-slate-50 disabled:border-slate-200/90 disabled:text-slate-600 disabled:cursor-default [&:-webkit-autofill]:shadow-[inset_0_0_0_1000px_#ffffff] [&:-webkit-autofill]:[-webkit-text-fill-color:#0f172a]`
+      } rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none transition-colors text-input disabled:bg-slate-50 disabled:border-slate-200/90 disabled:text-slate-600 disabled:cursor-default [&:-webkit-autofill]:shadow-[inset_0_0_0_1000px_#ffffff] [&:-webkit-autofill]:[-webkit-text-fill-color:#0f172a]`
     : 'w-full h-11 border-b border-input-border text-base text-primary placeholder:text-placeholder focus:outline-none focus:border-primary transition-colors bg-transparent';
 
   const alignmentClasses = {
@@ -46,7 +48,7 @@ export const InputField = React.forwardRef<HTMLInputElement, InputFieldProps>(({
       {label && (
         <label
           htmlFor={id}
-          className="text-xs font-semibold text-slate-700 font-jakarta leading-none select-none"
+          className="text-form-label"
         >
           {label}
         </label>
@@ -68,7 +70,9 @@ export const InputField = React.forwardRef<HTMLInputElement, InputFieldProps>(({
               ref={ref}
               type={isPassword && showPassword ? 'text' : type}
               {...props}
-              className={`flex-1 min-w-0 h-full px-3 bg-transparent text-slate-900 placeholder:text-slate-400 focus:outline-none font-sans text-xs sm:text-sm disabled:bg-slate-50 disabled:text-slate-600 disabled:cursor-default ${alignmentClasses[textAlign]} ${className}`}
+              aria-invalid={error ? true : props['aria-invalid']}
+              aria-describedby={describedBy}
+              className={`flex-1 min-w-0 h-full px-3 bg-transparent text-slate-900 placeholder:text-slate-400 focus:outline-none text-input disabled:bg-slate-50 disabled:text-slate-600 disabled:cursor-default ${alignmentClasses[textAlign]} ${className}`}
             />
           </div>
         ) : (
@@ -77,6 +81,8 @@ export const InputField = React.forwardRef<HTMLInputElement, InputFieldProps>(({
             ref={ref}
             type={isPassword && showPassword ? 'text' : type}
             {...props}
+            aria-invalid={error ? true : props['aria-invalid']}
+            aria-describedby={describedBy}
             className={`${defaultStyles} ${alignmentClasses[textAlign]} ${className} ${
               isPassword && onTogglePassword ? 'pr-9.5' : rightIcon ? 'pr-9.5' : ''
             }`}
@@ -91,8 +97,7 @@ export const InputField = React.forwardRef<HTMLInputElement, InputFieldProps>(({
           <button 
             type="button"
             onClick={onTogglePassword}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition-colors p-1.5 rounded-lg hover:bg-slate-50 bg-transparent border-none cursor-pointer flex items-center justify-center"
-            tabIndex={-1}
+            className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 text-slate-400 hover:text-slate-700 transition-colors rounded-lg hover:bg-slate-50 bg-transparent border-none cursor-pointer flex items-center justify-center"
             aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
             title={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
           >
@@ -105,7 +110,7 @@ export const InputField = React.forwardRef<HTMLInputElement, InputFieldProps>(({
         )}
       </div>
       {error && (
-        <p className="text-xs font-medium text-rose-600 mt-0.5 px-0.5">
+        <p id={errorId} role="alert" className="text-xs font-medium text-rose-600 mt-0.5 px-0.5">
           {error}
         </p>
       )}

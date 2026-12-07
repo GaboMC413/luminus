@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useId, useState, useEffect, useRef } from "react";
 import usePlacesAutocomplete, { getGeocode } from "use-places-autocomplete";
 import { MapPin } from "lucide-react";
 import { loadGoogleMapsPlaces } from "@/lib/loadGoogleMaps";
@@ -30,6 +30,7 @@ export function BillingAddressInput({
   className = "",
   disabled = false,
 }: BillingAddressInputProps) {
+  const inputId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const isTypingRef = useRef(false);
@@ -137,12 +138,13 @@ export function BillingAddressInput({
   return (
     <div ref={containerRef} className={`relative w-full flex flex-col gap-1.5 ${className}`}>
       {label && (
-        <label className="text-xs font-semibold text-slate-700 font-jakarta">
+          <label htmlFor={inputId} className="text-form-label">
           {label}
         </label>
       )}
       <div className="relative">
         <input
+          id={inputId}
           type="text"
           value={value}
           disabled={disabled}
@@ -182,12 +184,11 @@ export function BillingAddressInput({
           autoCapitalize="off"
           spellCheck={false}
           name="luminus_place_lookup"
-          id="luminus_place_lookup"
           data-lpignore="true"
           data-1p-ignore="true"
           data-bwignore="true"
           data-form-type="other"
-          className="w-full h-11 pl-3.5 pr-10 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition-colors placeholder:text-slate-400 font-sans"
+          className="w-full h-11 pl-3.5 pr-10 text-input bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition-colors placeholder:text-slate-400"
         />
         <MapPin className="w-5 h-5 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
       </div>

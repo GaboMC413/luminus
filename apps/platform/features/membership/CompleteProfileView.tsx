@@ -563,13 +563,15 @@ export default function CompleteProfileView() {
           : undefined
       }
       className={`min-h-[100dvh] bg-white flex flex-col justify-between font-sans selection:bg-slate-200 relative ${
-        step === "interests" ? "h-[100dvh] overflow-hidden" : "overflow-x-hidden overflow-y-auto"
+        step === "interests"
+          ? "min-h-[100dvh] overflow-x-hidden overflow-y-auto md:h-[100dvh] md:overflow-hidden"
+          : "overflow-x-hidden overflow-y-auto"
       }`}
     >
       <div
         className={`flex-1 flex flex-col items-center px-4 ${
           step === "interests"
-            ? "justify-between pt-6 pb-2 h-full overflow-hidden w-full"
+            ? "justify-between pt-6 pb-2 min-h-[100dvh] w-full md:h-full md:min-h-0 md:overflow-hidden"
             : step === "welcome"
             ? "justify-center pt-5 pb-3 sm:py-6"
             : "justify-center pt-10 pb-8 sm:py-12"
@@ -654,7 +656,7 @@ export default function CompleteProfileView() {
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={uploading}
-                      className="h-8 px-3 bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-xs font-semibold rounded-xl transition-all cursor-pointer border border-slate-200 font-jakarta inline-flex items-center justify-center whitespace-nowrap disabled:opacity-50"
+                        className="h-11 px-3 bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-xs font-semibold rounded-xl transition-all cursor-pointer border border-slate-200 font-jakarta inline-flex items-center justify-center whitespace-nowrap disabled:opacity-50"
                     >
                       {uploading
                         ? `Subiendo ${uploadProgress}%`
@@ -667,7 +669,7 @@ export default function CompleteProfileView() {
                       <button
                         type="button"
                         onClick={handleRemovePhoto}
-                        className="h-8 px-3 bg-red-50/70 hover:bg-red-100/80 text-red-600 hover:text-red-700 text-xs font-semibold rounded-xl transition-all cursor-pointer border border-red-200/60 font-jakarta inline-flex items-center justify-center whitespace-nowrap"
+                        className="h-11 px-3 bg-rose-50 hover:bg-rose-100 text-rose-600 hover:text-rose-700 text-xs font-semibold rounded-xl transition-all cursor-pointer border border-rose-200/80 font-jakarta inline-flex items-center justify-center whitespace-nowrap"
                       >
                         Eliminar foto
                       </button>
@@ -678,22 +680,31 @@ export default function CompleteProfileView() {
                 {/* 2. Names */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <InputField
+                    id="profile-first-name"
+                    name="given-name"
+                    label="Nombre"
                     type="text"
+                    autoComplete="given-name"
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
-                    placeholder="Nombre"
                   />
 
                   <InputField
+                    id="profile-last-name"
+                    name="family-name"
+                    label="Apellido"
                     type="text"
+                    autoComplete="family-name"
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
-                    placeholder="Apellido"
                   />
                 </div>
 
                 {/* 3. Location */}
                 <LocationInput
+                  id="profile-location"
+                  name="address-level2"
+                  label="Ciudad y país"
                   defaultValue={initialLocation}
                   placeholder="Ciudad y País"
                   onSelect={({ city: selectedCity, country: selectedCountry, countryCode }) => {
@@ -708,12 +719,19 @@ export default function CompleteProfileView() {
                 />
 
                 {/* 4. Phone Number */}
-                <PhoneInput
-                  value={phone}
-                  onChange={setPhone}
-                  phoneCountry={phoneCountry}
-                  onCountryChange={setPhoneCountry}
-                />
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="profile-phone" className="text-label">
+                    Teléfono
+                  </label>
+                  <PhoneInput
+                    id="profile-phone"
+                    name="tel"
+                    value={phone}
+                    onChange={setPhone}
+                    phoneCountry={phoneCountry}
+                    onCountryChange={setPhoneCountry}
+                  />
+                </div>
 
                 {/* 5. Birthdate */}
                 <div className="flex flex-col gap-1.5">
@@ -754,14 +772,14 @@ export default function CompleteProfileView() {
 
                 {/* Error Message */}
                 {errorMessage && (
-                  <div className="p-3 bg-red-50 border border-red-100 rounded-xl text-xs text-red-600 text-center">
+                  <div role="alert" aria-live="polite" className="p-3 bg-rose-50 border border-rose-200/80 rounded-xl text-sm text-rose-600 text-center">
                     {errorMessage}
                   </div>
                 )}
 
                 {/* Primary Action Button: Continuar */}
                 <div className="pt-3">
-                  <Button type="submit" variant="primary" disabled={saving || uploading}>
+                  <Button type="submit" variant="primary" disabled={saving || uploading} className="w-full">
                     {saving ? "Guardando..." : "Continuar"}
                   </Button>
                 </div>
@@ -770,7 +788,7 @@ export default function CompleteProfileView() {
           </main>
         ) : step === "interests" ? (
           /* STEP 2: Categorized Wellness Interests Screen */
-          <main className={`w-full max-w-[380px] sm:max-w-[540px] md:max-w-[640px] mx-auto flex-1 min-h-0 h-full flex flex-col transition-opacity duration-300 ease-out ${
+          <main className={`w-full max-w-[380px] sm:max-w-[540px] md:max-w-[640px] mx-auto flex-1 min-h-0 flex flex-col transition-opacity duration-300 ease-out md:h-full ${
             isExitingInterests ? "opacity-0" : "animate-fade-in-up"
           }`}>
             <form onSubmit={handleFinishProfile} className="w-full flex-1 min-h-0 flex flex-col justify-between">
@@ -799,7 +817,7 @@ export default function CompleteProfileView() {
                               borderColor: catColor,
                               color: "#FFFFFF",
                             }}
-                            className="h-[28px] px-2.5 text-xs leading-none rounded-full transition-all font-jakarta border font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 hover:opacity-90 active:scale-95 shadow-sm"
+                            className="min-h-11 px-2.5 py-2 text-xs leading-none rounded-full transition-all font-jakarta border font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 hover:opacity-90 active:scale-95 shadow-none"
                           >
                             <span>{item}</span>
                             <svg
@@ -832,7 +850,7 @@ export default function CompleteProfileView() {
               <div
                 ref={interestsScrollRef}
                 onScroll={handleInterestsScroll}
-                className="subtle-scrollbar flex-1 min-h-0 overflow-y-auto pr-2 my-1 flex flex-col gap-4 w-full pt-1 pb-3 [mask-image:linear-gradient(to_bottom,transparent,black_14px,black_calc(100%-16px),transparent)] [-webkit-mask-image:linear-gradient(to_bottom,transparent,black_14px,black_calc(100%-16px),transparent)]"
+                className="subtle-scrollbar flex flex-col md:flex-1 md:min-h-0 md:overflow-y-auto pr-2 my-1 gap-4 w-full pt-1 pb-3 [mask-image:linear-gradient(to_bottom,transparent,black_14px,black_calc(100%-16px),transparent)] [-webkit-mask-image:linear-gradient(to_bottom,transparent,black_14px,black_calc(100%-16px),transparent)]"
               >
                 {categories.map((category) => (
                   <div key={category.title} className="flex flex-col gap-2.5">
@@ -863,7 +881,7 @@ export default function CompleteProfileView() {
                                   }
                                 : undefined
                             }
-                            className={`h-[30px] px-3 text-xs leading-none rounded-full transition-all font-jakarta border inline-flex items-center justify-center ${
+                            className={`min-h-11 px-3 py-2 text-xs leading-none rounded-full transition-all font-jakarta border inline-flex items-center justify-center ${
                               isSelected
                                 ? "font-semibold cursor-pointer hover:opacity-90 active:scale-95"
                                 : isDisabled
@@ -886,6 +904,9 @@ export default function CompleteProfileView() {
                     ¿Algo más que te interese?
                   </h3>
                   <InputField
+                    id="profile-other-interests"
+                    name="other-interests"
+                    label="Otros temas"
                     type="text"
                     value={otherInterests}
                     onChange={(e) => setOtherInterests(e.target.value)}
@@ -894,7 +915,7 @@ export default function CompleteProfileView() {
                 </div>
 
                 {errorMessage && (
-                  <div className="p-3 bg-red-50 border border-red-100 rounded-xl text-xs text-red-600 text-center">
+                  <div role="alert" aria-live="polite" className="p-3 bg-rose-50 border border-rose-200/80 rounded-xl text-sm text-rose-600 text-center">
                     {errorMessage}
                   </div>
                 )}
@@ -913,7 +934,7 @@ export default function CompleteProfileView() {
               )}
 
               {/* BOTTOM ACTIONS BAR - Pinned above footer */}
-              <div className="w-full shrink-0 pt-3 pb-1 flex items-center justify-center gap-3 pointer-events-none">
+              <div className="w-full shrink-0 pt-3 pb-1 flex flex-col-reverse sm:flex-row items-center justify-center gap-3">
                 <Button
                   type="button"
                   variant="back"
@@ -923,12 +944,12 @@ export default function CompleteProfileView() {
                     window.scrollTo(0, 0);
                   }}
                   disabled={saving}
-                  className="pointer-events-auto"
+                  className="w-full sm:w-auto"
                 >
                   Volver
                 </Button>
 
-                <Button type="submit" variant="primary" disabled={saving} className="pointer-events-auto">
+                <Button type="submit" variant="primary" disabled={saving} className="w-full sm:w-auto">
                   {saving ? "Creando perfil..." : "Crear mi perfil"}
                 </Button>
               </div>

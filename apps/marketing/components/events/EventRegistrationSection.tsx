@@ -159,6 +159,12 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
 
   useEffect(() => {
     setMounted(true);
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("register") === "1") {
+      setIsOpenModal(true);
+      url.searchParams.delete("register");
+      window.history.replaceState(window.history.state, "", url);
+    }
   }, []);
 
   const handleShare = async () => {
@@ -193,7 +199,22 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
   const [resendSuccess, setResendSuccess] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileFailed, setTurnstileFailed] = useState(false);
   const turnstileRef = useRef<TurnstileInstance | undefined>(undefined);
+  const turnstileErrorMessage = "No pudimos completar la verificación de seguridad. Inténtalo nuevamente.";
+
+  const showTurnstileFailure = () => {
+    setTurnstileToken(null);
+    setTurnstileFailed(true);
+    setSubmitError(turnstileErrorMessage);
+  };
+
+  const retryTurnstile = () => {
+    setTurnstileFailed(false);
+    setSubmitError(null);
+    setTurnstileToken(null);
+    turnstileRef.current?.reset();
+  };
 
   const resolveTurnstileToken = async (): Promise<string | null> => {
     if (turnstileToken) return turnstileToken;
@@ -210,6 +231,7 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
     setIsAlreadyRegistered(false);
     setResendSuccess(false);
     setSubmitError(null);
+    setTurnstileFailed(false);
     setTurnstileToken(null);
     turnstileRef.current?.reset();
     setIsOpenModal(true);
@@ -221,6 +243,7 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
     setIsAlreadyRegistered(false);
     setResendSuccess(false);
     setSubmitError(null);
+    setTurnstileFailed(false);
     setTurnstileToken(null);
     turnstileRef.current?.reset();
   };
@@ -228,10 +251,11 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
   const handleResendEmail = async () => {
     setIsResending(true);
     setSubmitError(null);
+    setTurnstileFailed(false);
     try {
       const token = await resolveTurnstileToken();
       if (!token) {
-        setSubmitError("No pudimos completar la verificación anti-bot. Recarga la página o desactiva bloqueadores de contenido e intenta nuevamente.");
+        showTurnstileFailure();
         return;
       }
 
@@ -261,6 +285,7 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
         setResendSuccess(true);
       } else {
         setSubmitError(data.error || "No se pudo reenviar el correo.");
+        setTurnstileFailed(/verificación|anti-bot/i.test(data.error || ""));
       }
     } catch {
       setSubmitError("Error de conexión al intentar reenviar el correo.");
@@ -277,11 +302,12 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
 
     setIsSubmitting(true);
     setSubmitError(null);
+    setTurnstileFailed(false);
     setResendSuccess(false);
     try {
       const token = await resolveTurnstileToken();
       if (!token) {
-        setSubmitError("No pudimos completar la verificación anti-bot. Recarga la página o desactiva bloqueadores de contenido e intenta nuevamente.");
+        showTurnstileFailure();
         return;
       }
 
@@ -311,6 +337,7 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
       if (!res.ok || !data.success) {
         console.error("[Inscription Error]:", data.error || data.warnings);
         setSubmitError(data.error || "Ocurrió un error al procesar la inscripción.");
+        setTurnstileFailed(/verificación|anti-bot/i.test(data.error || ""));
       } else {
         console.log("[Inscription Success]:", data);
         trackEventInscription(event.title, event.slug);
@@ -620,16 +647,18 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
                     <TurnstileWidget
                       ref={turnstileRef}
                       onSuccess={(token) => setTurnstileToken(token)}
-                      onError={() => {
-                        setTurnstileToken(null);
-                        setSubmitError("No pudimos completar la verificación anti-bot. Recarga la página o desactiva bloqueadores de contenido.");
-                      }}
+                      onError={showTurnstileFailure}
                       onExpire={() => setTurnstileToken(null)}
                     />
 
                     {submitError && (
-                      <div className="w-full p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium text-center">
-                        {submitError}
+                      <div role="alert" className="w-full p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs font-medium text-center">
+                        <p>{submitError}</p>
+                        {turnstileFailed && (
+                          <button type="button" onClick={retryTurnstile} className="mt-2 font-semibold underline underline-offset-2">
+                            Reintentar verificación
+                          </button>
+                        )}
                       </div>
                     )}
 
@@ -701,7 +730,7 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
             ) : (
               <form onSubmit={handleSubmit} className="flex flex-col gap-4">
                 <div className="pr-10">
-                  <h3 className="text-xl sm:text-2xl font-normal text-slate-900 tracking-tight leading-snug">
+                  <h3 className="font-jakarta text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-snug">
                     Completa tus datos para recibir el enlace de acceso.
                   </h3>
                 </div>
@@ -710,7 +739,7 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
                   {/* Nombre & Apellido */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="flex flex-col gap-1.5">
-                      <label htmlFor="modal-firstname" className="text-xs font-medium text-slate-700">
+                      <label htmlFor="modal-firstname" className="font-jakarta text-sm font-semibold text-slate-700">
                         Nombre *
                       </label>
                       <input
@@ -720,12 +749,12 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
                         placeholder="Nombre"
                         value={formData.firstName}
                         onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
-                        className="w-full h-12 px-5 text-base font-normal text-slate-900 bg-white border border-slate-300 rounded-2xl focus:outline-none focus:border-black focus:ring-1 focus:ring-black transition-colors placeholder:text-slate-400"
+                        className="w-full h-11 px-3.5 text-base sm:text-sm font-normal text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-400/20 transition-colors placeholder:text-slate-400"
                       />
                     </div>
 
                     <div className="flex flex-col gap-1.5">
-                      <label htmlFor="modal-lastname" className="text-xs font-medium text-slate-700">
+                      <label htmlFor="modal-lastname" className="font-jakarta text-sm font-semibold text-slate-700">
                         Apellido *
                       </label>
                       <input
@@ -735,14 +764,14 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
                         placeholder="Apellido"
                         value={formData.lastName}
                         onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
-                        className="w-full h-12 px-5 text-base font-normal text-slate-900 bg-white border border-slate-300 rounded-2xl focus:outline-none focus:border-black focus:ring-1 focus:ring-black transition-colors placeholder:text-slate-400"
+                        className="w-full h-11 px-3.5 text-base sm:text-sm font-normal text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-400/20 transition-colors placeholder:text-slate-400"
                       />
                     </div>
                   </div>
 
                   {/* Correo electrónico */}
                   <div className="flex flex-col gap-1.5">
-                    <label htmlFor="modal-email" className="text-xs font-medium text-slate-700">
+                    <label htmlFor="modal-email" className="font-jakarta text-sm font-semibold text-slate-700">
                       Correo electrónico *
                     </label>
                     <input
@@ -752,7 +781,7 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
                       placeholder="Correo electrónico"
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      className="w-full h-12 px-5 text-base font-normal text-slate-900 bg-white border border-slate-300 rounded-2xl focus:outline-none focus:border-black focus:ring-1 focus:ring-black transition-colors placeholder:text-slate-400"
+                      className="w-full h-11 px-3.5 text-base sm:text-sm font-normal text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-400/20 transition-colors placeholder:text-slate-400"
                     />
                   </div>
 
@@ -775,23 +804,25 @@ export function EventRegistrationSection({ event }: EventRegistrationSectionProp
                 <TurnstileWidget
                   ref={turnstileRef}
                   onSuccess={(token) => setTurnstileToken(token)}
-                  onError={() => {
-                    setTurnstileToken(null);
-                    setSubmitError("No pudimos completar la verificación anti-bot. Recarga la página o desactiva bloqueadores de contenido.");
-                  }}
+                  onError={showTurnstileFailure}
                   onExpire={() => setTurnstileToken(null)}
                 />
 
                 {submitError && (
-                  <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium text-center">
-                    {submitError}
+                  <div role="alert" className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs font-medium text-center">
+                    <p>{submitError}</p>
+                    {turnstileFailed && (
+                      <button type="button" onClick={retryTurnstile} className="mt-2 font-semibold underline underline-offset-2">
+                        Reintentar verificación
+                      </button>
+                    )}
                   </div>
                 )}
 
                   <button
                     type="submit"
                   disabled={isSubmitting}
-                  className="w-full mt-1 h-12 px-8 bg-black hover:bg-slate-800 disabled:opacity-50 text-white font-normal rounded-2xl text-base transition-colors text-center cursor-pointer flex items-center justify-center shadow-sm"
+                  className="w-full mt-1 h-11 px-5 bg-slate-900 hover:bg-black disabled:opacity-50 text-white font-jakarta font-semibold rounded-xl text-sm transition-colors text-center cursor-pointer flex items-center justify-center shadow-none"
                 >
                   {isSubmitting ? "Inscribiendo..." : "Inscribirme"}
                 </button>

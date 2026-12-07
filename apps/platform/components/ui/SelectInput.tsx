@@ -241,7 +241,7 @@ export const SelectInput = React.forwardRef<HTMLDivElement, SelectInputProps>(
     const variantClass =
       variant === "clean"
         ? "reg-input-clean"
-        : "w-full h-11 px-3.5 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:border-slate-400 focus:ring-1 focus:ring-slate-400/20 transition-colors text-slate-900 font-sans";
+        : "w-full h-11 px-3.5 text-input bg-white border border-slate-200 rounded-xl focus:border-slate-400 focus:ring-1 focus:ring-slate-400/20 transition-colors text-slate-900";
 
     const handleSelectOption = (optValue: string) => {
       onSelect(optValue);
@@ -462,7 +462,7 @@ export const SelectInput = React.forwardRef<HTMLDivElement, SelectInputProps>(
                 }
               }}
               onBlur={handleInputBlur}
-              className="w-full bg-transparent border-none outline-none text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 font-sans cursor-pointer truncate p-0 select-text"
+              className="w-full bg-transparent border-none outline-none text-input text-slate-900 placeholder:text-slate-400 cursor-pointer truncate p-0 select-text"
             />
           ) : (
             <span

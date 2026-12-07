@@ -23,7 +23,7 @@ import { formatPostDate } from "@/lib/community/posts";
 import { PostAuthorHeader, MenuActionItem } from "./molecules/PostAuthorHeader";
 import { PostActionBar } from "./molecules/PostActionBar";
 import { CommentInputBox } from "./molecules/CommentInputBox";
-import { ExternalLink, Pin, Pencil, Trash2, Flag, Send } from "lucide-react";
+import { ExternalLink, Pin, Pencil, Play, Trash2, Flag, Send } from "lucide-react";
 
 interface PostCardProps {
   post: PostItem;
@@ -32,9 +32,58 @@ interface PostCardProps {
   onEditPost?: (updatedPost: PostItem) => void;
   onTogglePin?: (postId: string) => void;
   hideActions?: boolean;
+  deferVideoPlayback?: boolean;
 }
 
-export function PostCard({ post, currentUserProfile, onDeletePost, onEditPost, onTogglePin, hideActions }: PostCardProps) {
+function PostVideo({ videoId, title, deferred }: { videoId: string; title?: string; deferred: boolean }) {
+  const [playing, setPlaying] = useState(false);
+  const [thumbnailFailed, setThumbnailFailed] = useState(false);
+  const playerRef = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => {
+    if (playing) playerRef.current?.focus({ preventScroll: true });
+  }, [playing]);
+
+  if (deferred && !playing) {
+    return (
+      <button
+        type="button"
+        aria-label="Reproducir video"
+        onClick={() => setPlaying(true)}
+        className="group relative grid h-full w-full cursor-pointer place-items-center focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white"
+      >
+        {!thumbnailFailed && (
+          <img
+            src={`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={() => setThumbnailFailed(true)}
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        )}
+        <span className="relative grid size-14 place-items-center rounded-full bg-black/80 text-white group-hover:bg-black group-focus-visible:ring-2 group-focus-visible:ring-white">
+          <Play aria-hidden="true" className="size-6" fill="currentColor" />
+        </span>
+      </button>
+    );
+  }
+
+  const playerTitle = title ? `Video de YouTube: ${title}` : "Video de YouTube de la publicación";
+
+  return (
+    <iframe
+      ref={playerRef}
+      src={`https://www.youtube-nocookie.com/embed/${videoId}${playing ? "?autoplay=1" : ""}`}
+      title={deferred ? playerTitle : "YouTube video"}
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+      allowFullScreen
+      className="w-full h-full border-none"
+    />
+  );
+}
+
+export function PostCard({ post, currentUserProfile, onDeletePost, onEditPost, onTogglePin, hideActions, deferVideoPlayback = false }: PostCardProps) {
   const router = useRouter();
   const [isLiked, setIsLiked] = useState(post.isLiked || false);
   const [likesCount, setLikesCount] = useState<number>(post.likesCount || 0);
@@ -456,12 +505,11 @@ export function PostCard({ post, currentUserProfile, onDeletePost, onEditPost, o
       {post.youtubeId ? (
         <div className="px-4 sm:px-5 pb-3">
           <div className="w-full aspect-video rounded-xl overflow-hidden bg-black border border-slate-100">
-            <iframe
-              src={`https://www.youtube-nocookie.com/embed/${post.youtubeId}`}
-              title="YouTube video"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-              className="w-full h-full border-none"
+            <PostVideo
+              key={post.youtubeId}
+              videoId={post.youtubeId}
+              title={post.title}
+              deferred={deferVideoPlayback}
             />
           </div>
         </div>

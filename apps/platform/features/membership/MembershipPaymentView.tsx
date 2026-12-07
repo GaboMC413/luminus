@@ -23,7 +23,7 @@ const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
 
 const ELEMENT_STYLE = {
   base: {
-    fontSize: "14px",
+    fontSize: "16px",
     fontFamily: "Plus Jakarta Sans, system-ui, -apple-system, sans-serif",
     color: "#0f172a",
     letterSpacing: "0.025em",
@@ -425,30 +425,40 @@ function PaymentForm({
           <form onSubmit={handlePay} className="flex flex-col gap-3">
             {/* Cardholder Name */}
             <InputField
+              id="payment-cardholder"
+              name="cc-name"
+              label="Nombre en la tarjeta"
               type="text"
+              autoComplete="cc-name"
               required
               value={cardHolderName}
               onChange={(e) => {
                 setCardHolderName(e.target.value);
                 setErrorMessage(null);
               }}
-              placeholder="Nombre en la tarjeta"
             />
 
             {/* Email for Receipts / Account */}
             <InputField
+              id="payment-email"
+              name="email"
+              label="Correo electrónico para recibos"
               type="email"
+              autoComplete="email"
+              inputMode="email"
+              spellCheck={false}
               required
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value);
                 setErrorMessage(null);
               }}
-              placeholder="Correo electrónico para tus recibos"
             />
 
             {/* Card Number - Stripe Element */}
-            <div className="relative w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl focus-within:border-slate-900 focus-within:ring-1 focus-within:ring-slate-900 transition-colors flex items-center">
+            <div className="flex flex-col gap-1.5">
+              <span className="text-label">Número de tarjeta</span>
+              <div className="relative w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl focus-within:border-slate-900 focus-within:ring-1 focus-within:ring-slate-900 transition-colors flex items-center">
               <div className="w-full pr-8">
                 <CardNumberElement
                   options={{
@@ -462,11 +472,14 @@ function PaymentForm({
                 />
               </div>
               <CreditCard className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              </div>
             </div>
 
             {/* Expiry & CVC - Stripe Elements */}
             <div className="grid grid-cols-2 gap-3">
-              <div className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl focus-within:border-slate-900 focus-within:ring-1 focus-within:ring-slate-900 transition-colors flex items-center">
+              <div className="flex flex-col gap-1.5">
+                <span className="text-label">Vencimiento</span>
+                <div className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl focus-within:border-slate-900 focus-within:ring-1 focus-within:ring-slate-900 transition-colors flex items-center">
                 <div className="w-full">
                   <CardExpiryElement
                     options={{
@@ -479,9 +492,12 @@ function PaymentForm({
                     }}
                   />
                 </div>
+                </div>
               </div>
 
-              <div className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl focus-within:border-slate-900 focus-within:ring-1 focus-within:ring-slate-900 transition-colors flex items-center">
+              <div className="flex flex-col gap-1.5">
+                <span className="text-label">Código de seguridad</span>
+                <div className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl focus-within:border-slate-900 focus-within:ring-1 focus-within:ring-slate-900 transition-colors flex items-center">
                 <div className="w-full">
                   <CardCvcElement
                     options={{
@@ -494,12 +510,14 @@ function PaymentForm({
                     }}
                   />
                 </div>
+                </div>
               </div>
             </div>
 
             {/* Billing Address with Google Places Autocomplete */}
             <BillingAddressInput
               defaultValue={billingAddress}
+              label="Dirección de facturación"
               placeholder="Dirección de facturación"
               onAddressSelect={handleAddressSelected}
             />
@@ -507,6 +525,9 @@ function PaymentForm({
             {/* City, Country & Postal Code */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <InputField
+                id="payment-city-country"
+                name="address-level2"
+                label="Ciudad y país"
                 type="text"
                 value={
                   billingCity && billingCountry
@@ -518,24 +539,26 @@ function PaymentForm({
                   setBillingCity(parts[0] || "");
                   setBillingCountry(parts[1] || "");
                 }}
-                placeholder="Ciudad y País"
               />
 
               <InputField
+                id="payment-postal-code"
+                name="cc-postal-code"
+                label="Código postal"
                 type="text"
+                autoComplete="cc-postal-code"
                 required
                 value={cardPostalCode}
                 onChange={(e) => {
                   setCardPostalCode(e.target.value);
                   setErrorMessage(null);
                 }}
-                placeholder="Código postal"
               />
             </div>
 
             {/* Error Message */}
             {(errorMessage || intentError) && (
-              <div className="p-3 bg-red-50 border border-red-100 rounded-xl text-xs text-red-600">
+              <div role="alert" aria-live="polite" className="p-3 bg-rose-50 border border-rose-200/80 rounded-xl text-sm text-rose-600">
                 {errorMessage || intentError}
               </div>
             )}
@@ -544,6 +567,7 @@ function PaymentForm({
             <Button
               type="submit"
               variant="primary"
+              className="w-full"
               disabled={
                 processing ||
                 loadingIntent ||
