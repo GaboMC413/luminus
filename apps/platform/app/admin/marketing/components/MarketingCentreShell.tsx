@@ -29,6 +29,7 @@ const NAV_ITEMS = [
 export function MarketingCentreShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || "/admin/marketing";
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [isSidebarHovered, setIsSidebarHovered] = useState(false);
 
   const isItemActive = (item: (typeof NAV_ITEMS)[number]) =>
     item.exact
@@ -37,8 +38,8 @@ export function MarketingCentreShell({ children }: { children: React.ReactNode }
 
   const activeSection = NAV_ITEMS.find(isItemActive)?.label || "Inicio";
 
-  const renderSidebarNav = () => (
-    <nav className="p-3 space-y-1" aria-label="Secciones de Marketing">
+  const renderSidebarNav = (isCollapsed: boolean) => (
+    <nav className="px-2.5 py-3 space-y-0.5" aria-label="Secciones de Marketing">
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;
         const active = isItemActive(item);
@@ -48,14 +49,18 @@ export function MarketingCentreShell({ children }: { children: React.ReactNode }
             key={item.href}
             href={item.href}
             onClick={() => setMobileSidebarOpen(false)}
-            className={`w-full h-10 flex items-center gap-2.5 px-3.5 rounded-xl text-label transition-colors ${
+            aria-label={item.label}
+            title={isCollapsed ? item.label : undefined}
+            className={`w-full h-9 rounded-xl flex items-center text-label transition-colors ${
+              isCollapsed ? "justify-center px-0" : "px-2.5 gap-2.5"
+            } ${
               active
                 ? "bg-slate-900 text-white font-semibold"
                 : "bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium"
             }`}
           >
             <Icon className="w-4 h-4 shrink-0" />
-            <span>{item.label}</span>
+            {!isCollapsed && <span className="truncate">{item.label}</span>}
           </Link>
         );
       })}
@@ -102,9 +107,17 @@ export function MarketingCentreShell({ children }: { children: React.ReactNode }
         </header>
 
         <div className="flex-1 flex relative min-h-0">
-          <aside className="hidden lg:block w-56 shrink-0 bg-white border-r border-slate-200/90">
-            <div className="sticky top-16">{renderSidebarNav()}</div>
-          </aside>
+          <div className="hidden lg:block relative w-16 shrink-0 lg:h-[calc(100vh-64px)] lg:sticky lg:top-16 z-40">
+            <aside
+              onMouseEnter={() => setIsSidebarHovered(true)}
+              onMouseLeave={() => setIsSidebarHovered(false)}
+              className={`absolute inset-y-0 left-0 flex flex-col border-r border-slate-200/90 bg-white transition-[width,box-shadow] duration-200 ${
+                isSidebarHovered ? "w-60 shadow-xl" : "w-16"
+              }`}
+            >
+              {renderSidebarNav(!isSidebarHovered)}
+            </aside>
+          </div>
 
           {mobileSidebarOpen && (
             <div
@@ -130,7 +143,7 @@ export function MarketingCentreShell({ children }: { children: React.ReactNode }
                     <X className="w-4 h-4" />
                   </Button>
                 </div>
-                {renderSidebarNav()}
+                {renderSidebarNav(false)}
               </aside>
             </div>
           )}
