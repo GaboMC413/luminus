@@ -143,6 +143,8 @@ interface Step2ProfileProps {
   setErrorField: (val: string | null) => void;
   onNext: () => void;
   onBack: () => void;
+  onQuickSubmit?: () => void;
+  quickSubmitLoading?: boolean;
 }
 
 export function Step2Profile({
@@ -165,6 +167,8 @@ export function Step2Profile({
   setErrorField,
   onNext,
   onBack,
+  onQuickSubmit,
+  quickSubmitLoading,
 }: Step2ProfileProps) {
   const [customAreas, setCustomAreas] = useState<string[]>([]);
 
@@ -198,34 +202,28 @@ export function Step2Profile({
     setCustomAreas(customAreas.filter((a) => a !== areaToRemove));
   };
 
-  const handleNextStep2 = () => {
+  const validateStep2 = (): boolean => {
     if (!specialty) {
       setErrorField("specialty");
       specialtySelectRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-      return;
+      return false;
     }
     if (selectedAreas.length === 0) {
       setErrorField("areas");
       areasContainerRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-      return;
+      return false;
     }
     if (!title.trim()) {
       setErrorField("title");
       titleInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       titleInputRef.current?.focus();
-      return;
-    }
-    if (!institution.trim()) {
-      setErrorField("institution");
-      institutionInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-      institutionInputRef.current?.focus();
-      return;
+      return false;
     }
     if (!bio.trim()) {
       setErrorField("bio");
       bioTextareaRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       bioTextareaRef.current?.focus();
-      return;
+      return false;
     }
 
     const invalidLinkIndex = socialLinks.findIndex((l) => {
@@ -238,7 +236,7 @@ export function Step2Profile({
       const inputEl = document.getElementById(`social-input-${invalidLinkIndex}`);
       inputEl?.scrollIntoView({ behavior: "smooth", block: "center" });
       inputEl?.focus();
-      return;
+      return false;
     }
 
     const normalizedLinks = socialLinks.map((l) => {
@@ -252,7 +250,17 @@ export function Step2Profile({
     setSocialLinks(normalizedLinks);
 
     setErrorField(null);
+    return true;
+  };
+
+  const handleNextStep2 = () => {
+    if (!validateStep2()) return;
     onNext();
+  };
+
+  const handleQuickSubmitStep2 = () => {
+    if (!validateStep2()) return;
+    onQuickSubmit?.();
   };
 
   return (
@@ -322,7 +330,7 @@ export function Step2Profile({
         <div className="flex flex-col gap-1">
           <InputField
             ref={institutionInputRef}
-            label="Institución de formación *"
+            label="Institución de formación"
             type="text"
             value={institution}
             onChange={(e) => {
@@ -376,6 +384,22 @@ export function Step2Profile({
           />
         </div>
       </div>
+
+      {onQuickSubmit && (
+        <div className="rounded-xl border border-slate-200 bg-white p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="text-xs text-slate-600">
+            ¿Prefieres completar sesiones, espacios y cursos más adelante desde tu perfil?
+          </div>
+          <button
+            type="button"
+            disabled={quickSubmitLoading}
+            onClick={handleQuickSubmitStep2}
+            className="shrink-0 px-4 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+          >
+            {quickSubmitLoading ? "Enviando..." : "Enviar perfil ahora"}
+          </button>
+        </div>
+      )}
 
       <StepperNav
         onBack={onBack}
