@@ -34,6 +34,7 @@ import { useAdminFeedback } from "../../components/AdminFeedbackProvider";
 
 interface ContactsManagerProps {
   onContactsChanged?: () => void;
+  tabsSlot?: React.ReactNode;
 }
 
 interface SyncResult {
@@ -59,7 +60,7 @@ const STATUS_META: Record<
   COMPLAINT: { label: "Reportado", variant: "danger" },
 };
 
-export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
+export function ContactsManager({ onContactsChanged, tabsSlot }: ContactsManagerProps) {
   const { notify, confirm } = useAdminFeedback();
   const [contacts, setContacts] = useState<MarketingContactDTO[]>([]);
   const [loading, setLoading] = useState(true);
@@ -464,6 +465,8 @@ export function ContactsManager({ onContactsChanged }: ContactsManagerProps) {
           </>
         }
       />
+
+      {tabsSlot}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <AdminCard className="p-4">

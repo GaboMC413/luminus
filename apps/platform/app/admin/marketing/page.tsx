@@ -6,9 +6,9 @@ import { MarketingHome } from "../email-marketing/components/MarketingHome";
 const TAB_ROUTES: Record<string, string> = {
   crm: "/admin/marketing/crm",
   contacts: "/admin/marketing/contacts",
-  audiences: "/admin/marketing/audiences",
+  audiences: "/admin/marketing/contacts?tab=audiences",
   campaigns: "/admin/marketing/campaigns",
-  send: "/admin/marketing/send",
+  send: "/admin/marketing/campaigns",
 };
 
 export default function MarketingCentreHomePage() {
@@ -34,7 +34,7 @@ export default function MarketingCentreHomePage() {
         router.push(`/admin/marketing/campaigns?campaignId=${encodeURIComponent(cmp.id)}`)
       }
       onViewMetrics={(campaignId) =>
-        router.push(`/admin/marketing/send?campaignId=${encodeURIComponent(campaignId)}`)
+        router.push(`/admin/marketing/campaigns?metricsId=${encodeURIComponent(campaignId)}`)
       }
       onDuplicateCampaign={handleDuplicate}
     />

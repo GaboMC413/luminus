@@ -6,9 +6,9 @@ export const dynamic = "force-dynamic";
 const TAB_MAP: Record<string, string> = {
   crm: "/admin/marketing/crm",
   contacts: "/admin/marketing/contacts",
-  audiences: "/admin/marketing/audiences",
+  audiences: "/admin/marketing/contacts?tab=audiences",
   campaigns: "/admin/marketing/campaigns",
-  send: "/admin/marketing/send",
+  send: "/admin/marketing/campaigns",
 };
 
 export default async function EmailMarketingRedirectPage({

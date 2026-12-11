@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { Link2, Pause, Play, RefreshCw, Send } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { BackButton, Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SearchBar } from "@/components/ui/SearchBar";
 import { SelectInput } from "@/components/ui/SelectInput";
@@ -19,7 +19,6 @@ import {
   AdminBadge,
   AdminBadgeVariant,
   AdminCard,
-  AdminPageHeader,
 } from "../../components/AdminDesignSystem";
 import { useAdminFeedback } from "../../components/AdminFeedbackProvider";
 
@@ -27,6 +26,7 @@ interface CampaignAnalyticsAndSendProps {
   campaigns: MarketingCampaignDTO[];
   initialCampaignId?: string;
   onCampaignUpdated: () => void;
+  onBack?: () => void;
 }
 
 function formatCampaignStatus(status: MarketingCampaignStatus): string {
@@ -52,6 +52,7 @@ export function CampaignAnalyticsAndSend({
   campaigns,
   initialCampaignId,
   onCampaignUpdated,
+  onBack,
 }: CampaignAnalyticsAndSendProps) {
   const { notify, confirm } = useAdminFeedback();
   const [selectedId, setSelectedId] = useState<string>(
@@ -311,13 +312,20 @@ export function CampaignAnalyticsAndSend({
 
   const hasTopLinks = Boolean(metrics && metrics.topLinks.length > 0);
   const pendingCount = preflight?.pendingCount ?? 0;
+  const selectedCampaign = campaigns.find((c) => c.id === selectedId) || null;
 
   return (
     <div className="flex flex-col gap-5">
-      <AdminPageHeader
-        title="Envíos"
-        actions={
-          <div className="flex flex-wrap items-center gap-2.5">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          {onBack && <BackButton onClick={onBack} title="Volver a campañas" />}
+          <h1 className="text-title-page text-slate-900 truncate max-w-lg">
+            {selectedCampaign ? selectedCampaign.subject : "Métricas de campaña"}
+          </h1>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {!onBack && (
             <div className="w-full sm:w-80">
               <SelectInput
                 value={selectedId}
@@ -332,42 +340,42 @@ export function CampaignAnalyticsAndSend({
                 }}
               />
             </div>
+          )}
 
-            {!isSending ? (
-              <Button
-                type="button"
-                variant="primary"
-                size="md"
-                disabled={!selectedId || pendingCount === 0}
-                onClick={handleStartResumableSend}
-                className="gap-1.5"
-              >
-                <Play className="w-3.5 h-3.5 fill-current" />
-                <span>
-                  {pendingCount > 0
-                    ? `Enviar a ${pendingCount.toLocaleString()} ${
-                        pendingCount === 1 ? "destinatario" : "destinatarios"
-                      }`
-                    : "Sin pendientes"}
-                </span>
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                variant="secondary"
-                size="md"
-                onClick={() => {
-                  pauseRequestedRef.current = true;
-                }}
-                className="gap-1.5"
-              >
-                <Pause className="w-3.5 h-3.5" />
-                <span>Pausar envío</span>
-              </Button>
-            )}
-          </div>
-        }
-      />
+          {!isSending ? (
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              disabled={!selectedId || pendingCount === 0}
+              onClick={handleStartResumableSend}
+              className="gap-1.5"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              <span>
+                {pendingCount > 0
+                  ? `Enviar a ${pendingCount.toLocaleString()} ${
+                      pendingCount === 1 ? "destinatario" : "destinatarios"
+                    }`
+                  : "Sin pendientes"}
+              </span>
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              onClick={() => {
+                pauseRequestedRef.current = true;
+              }}
+              className="gap-1.5"
+            >
+              <Pause className="w-3.5 h-3.5" />
+              <span>Pausar envío</span>
+            </Button>
+          )}
+        </div>
+      </header>
 
       {progress &&
         (() => {

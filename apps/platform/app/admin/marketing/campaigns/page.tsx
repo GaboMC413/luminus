@@ -2,7 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Copy, Edit2, Eye, FileText, Mail, Plus, Send, Trash2 } from "lucide-react";
+import { BarChart3, Copy, Edit2, Eye, FileText, Mail, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Modal } from "@/components/ui/Modal";
@@ -17,6 +17,7 @@ import {
 } from "@/lib/marketing/types";
 import { AdminBadge, AdminCard, AdminPageHeader } from "../../components/AdminDesignSystem";
 import { useAdminFeedback } from "../../components/AdminFeedbackProvider";
+import { CampaignAnalyticsAndSend } from "../../email-marketing/components/CampaignAnalyticsAndSend";
 import { CampaignStudioEditor } from "../../email-marketing/components/CampaignStudioEditor";
 
 function MarketingCampaignsSkeleton() {
@@ -39,6 +40,7 @@ function MarketingCampaignsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialCampaignId = searchParams.get("campaignId") || "";
+  const initialMetricsId = searchParams.get("metricsId") || "";
   const initialAudienceId = searchParams.get("audienceId") || "";
   const openNewParam = searchParams.get("new") === "1";
 
@@ -49,9 +51,16 @@ function MarketingCampaignsContent() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [editingCampaign, setEditingCampaign] = useState<MarketingCampaignDTO | null>(null);
+  const [metricsCampaignId, setMetricsCampaignId] = useState<string>(initialMetricsId);
   const [campaignFilter, setCampaignFilter] = useState<"ALL" | "DRAFT" | "COMPLETED">("ALL");
   const [isNewModalOpen, setIsNewModalOpen] = useState(openNewParam);
   const didAutoSelectRef = useRef(false);
+
+  useEffect(() => {
+    if (initialMetricsId) {
+      setMetricsCampaignId(initialMetricsId);
+    }
+  }, [initialMetricsId]);
 
   const loadAudiencesAndFacets = useCallback(async () => {
     const res = await fetch("/api/admin/email-marketing/audiences?catalog=1", {
@@ -176,6 +185,21 @@ function MarketingCampaignsContent() {
 
   const pct = (num = 0, den = 0) => (den > 0 ? `${Math.round((num / den) * 1000) / 10}%` : "0%");
 
+  if (metricsCampaignId) {
+    return (
+      <CampaignAnalyticsAndSend
+        campaigns={campaigns}
+        initialCampaignId={metricsCampaignId}
+        onCampaignUpdated={loadCampaigns}
+        onBack={() => {
+          setMetricsCampaignId("");
+          router.replace("/admin/marketing/campaigns");
+          void loadCampaigns();
+        }}
+      />
+    );
+  }
+
   if (editingCampaign) {
     return (
       <CampaignStudioEditor
@@ -196,7 +220,8 @@ function MarketingCampaignsContent() {
           void loadCampaigns();
         }}
         onGoToSend={(saved) => {
-          router.push(`/admin/marketing/send?campaignId=${encodeURIComponent(saved.id)}`);
+          setEditingCampaign(null);
+          setMetricsCampaignId(saved.id);
         }}
       />
     );
@@ -371,15 +396,11 @@ function MarketingCampaignsContent() {
                             type="button"
                             variant="soft"
                             size="sm"
-                            onClick={() =>
-                              router.push(
-                                `/admin/marketing/send?campaignId=${encodeURIComponent(cmp.id)}`
-                              )
-                            }
+                            onClick={() => setMetricsCampaignId(cmp.id)}
                             className="gap-1"
                           >
-                            <Send className="w-3.5 h-3.5" />
-                            <span>Ver envío</span>
+                            <BarChart3 className="w-3.5 h-3.5" />
+                            <span>Ver métricas</span>
                           </Button>
                         ) : (
                           <Button

@@ -10,7 +10,6 @@ import {
   RefreshCw,
   Send,
   Target,
-  UserCheck,
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -165,7 +164,7 @@ export function MarketingHome({
         >
           <div className="flex items-center justify-between text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500">
             <span>CRM</span>
-            <UserCheck className="w-3.5 h-3.5 text-slate-400" />
+            <Target className="w-3.5 h-3.5 text-slate-400" />
           </div>
           <div className="mt-1.5 text-title-page text-slate-900 tabular-nums">
             {loading ? "—" : (crmSummary?.total ?? 0).toLocaleString()}
@@ -224,7 +223,7 @@ export function MarketingHome({
 
         <button
           type="button"
-          onClick={() => onNavigateTab("send")}
+          onClick={() => onNavigateTab("campaigns")}
           className="text-left bg-white rounded-2xl border border-slate-200/90 hover:border-slate-300 p-4 shadow-none transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500">
@@ -376,7 +375,7 @@ export function MarketingHome({
                             cmp.status === "COMPLETED" ? onViewMetrics(cmp.id) : onEditCampaign(cmp)
                           }
                         >
-                          {cmp.status === "COMPLETED" ? "Ver envío" : "Editar"}
+                          {cmp.status === "COMPLETED" ? "Ver métricas" : "Editar"}
                         </Button>
                         <Button
                           type="button"

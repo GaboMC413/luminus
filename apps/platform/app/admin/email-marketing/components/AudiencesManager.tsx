@@ -21,6 +21,8 @@ interface AudiencesManagerProps {
   audiences: MarketingAudienceDTO[];
   catalog: AudienceBuilderCatalog | null;
   loading?: boolean;
+  pageTitle?: string;
+  tabsSlot?: React.ReactNode;
   onAudiencesChanged: () => void;
   onUseInCampaign: (audience: MarketingAudienceDTO) => void;
 }
@@ -72,6 +74,8 @@ export function AudiencesManager({
   audiences,
   catalog,
   loading = false,
+  pageTitle = "Audiencias",
+  tabsSlot,
   onAudiencesChanged,
   onUseInCampaign,
 }: AudiencesManagerProps) {
@@ -149,7 +153,7 @@ export function AudiencesManager({
   return (
     <div className="flex flex-col gap-5">
       <AdminPageHeader
-        title="Audiencias"
+        title={pageTitle}
         actions={
           <Button
             type="button"
@@ -166,6 +170,8 @@ export function AudiencesManager({
           </Button>
         }
       />
+
+      {tabsSlot}
 
       <AdminCard>
         <div className="p-4 border-b border-slate-200/80 bg-white flex flex-wrap items-center justify-between gap-3">

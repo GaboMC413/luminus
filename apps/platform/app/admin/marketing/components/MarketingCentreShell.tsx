@@ -8,9 +8,7 @@ import {
   Home,
   Mail,
   Menu,
-  Send,
   Target,
-  UserCheck,
   Users,
   X,
 } from "lucide-react";
@@ -19,11 +17,9 @@ import { AdminFeedbackProvider } from "../../components/AdminFeedbackProvider";
 
 const NAV_ITEMS = [
   { href: "/admin/marketing", label: "Inicio", icon: Home, exact: true },
-  { href: "/admin/marketing/crm", label: "CRM", icon: UserCheck, exact: false },
+  { href: "/admin/marketing/crm", label: "CRM", icon: Target, exact: false },
   { href: "/admin/marketing/contacts", label: "Contactos", icon: Users, exact: false },
-  { href: "/admin/marketing/audiences", label: "Audiencias", icon: Target, exact: false },
   { href: "/admin/marketing/campaigns", label: "Campañas", icon: Mail, exact: false },
-  { href: "/admin/marketing/send", label: "Envíos", icon: Send, exact: false },
 ];
 
 export function MarketingCentreShell({ children }: { children: React.ReactNode }) {
