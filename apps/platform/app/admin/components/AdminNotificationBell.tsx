@@ -22,6 +22,7 @@ const TYPE_LABELS: Record<string, string> = {
   support_message: "Soporte",
   contact_message: "Contacto",
   specialist_postulation: "Especialista",
+  specialist_lead: "Lead Especialista",
 };
 
 interface AdminNotificationBellProps {

@@ -7,7 +7,8 @@ export type AdminNotificationType =
   | "user_registered"
   | "support_message"
   | "contact_message"
-  | "specialist_postulation";
+  | "specialist_postulation"
+  | "specialist_lead";
 
 export const DEFAULT_ADMIN_RECIPIENTS = [
   "info@luminuslatam.com",
