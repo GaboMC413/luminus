@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
+import { CrmPipelineStage } from "@prisma/client";
 import { getCurrentSession } from "@/lib/auth/session";
 import { verifyUploadedResume } from "@/lib/resumeStorage";
+import { validateSpecialistInviteToken } from "@/lib/especialistas/invites";
+import { invalidateServerCacheTag } from "@/lib/serverCache";
 import {
   normalizeInstagramInput,
   normalizeLinkedinInput,
@@ -33,6 +36,7 @@ export async function POST(request: Request) {
       instagramUrl,
       websiteUrl,
       courses,
+      inviteToken,
     } = body;
 
     if (!specialty || !title || !bio) {
@@ -127,6 +131,26 @@ export async function POST(request: Request) {
           }
         : undefined;
 
+    let validInvite: Awaited<ReturnType<typeof validateSpecialistInviteToken>> = null;
+    if (typeof inviteToken === "string" && inviteToken.trim()) {
+      validInvite = await validateSpecialistInviteToken(inviteToken);
+    }
+
+    let isAutoApproved = false;
+    if (validInvite) {
+      const consumed = await prisma.specialistInvite.updateMany({
+        where: {
+          id: validInvite.id,
+          usedCount: { lt: validInvite.maxUses },
+          expiresAt: { gt: new Date() },
+        },
+        data: {
+          usedCount: { increment: 1 },
+        },
+      });
+      isAutoApproved = consumed.count > 0;
+    }
+
     // Create a new application
     const postulation = await prisma.specialistPostulation.create({
       data: {
@@ -139,12 +163,71 @@ export async function POST(request: Request) {
         instagramUrl: safeInstagramUrl,
         websiteUrl: safeWebsiteUrl,
         courses: sanitizedCourses,
-        status: "pending",
+        status: isAutoApproved ? "accepted" : "pending",
         institution: institution || null,
         selectedAreas: selectedAreas ? selectedAreas : undefined,
         clinicData: sanitizedClinicData,
         sessionsData: sessionsData ? sessionsData : undefined,
         resumeUrl: storedResumeKey,
+      },
+    });
+
+    if (isAutoApproved) {
+      const sData =
+        sessionsData && typeof sessionsData === "object"
+          ? (sessionsData as Record<string, any>)
+          : null;
+      const resolvedSessionTimezone =
+        typeof sData?.timeZone === "string" && sData.timeZone.trim()
+          ? sData.timeZone.split(" (")[0].trim() || null
+          : null;
+
+      await prisma.specialistProfile.upsert({
+        where: { userId: session.userId },
+        update: {
+          specialty,
+          title,
+          clinicName: clinicData?.clinicName || null,
+          bio,
+          linkedinUrl: safeLinkedinUrl,
+          instagramUrl: safeInstagramUrl,
+          websiteUrl: safeWebsiteUrl,
+          sessionTimezone: resolvedSessionTimezone,
+          institution: institution || null,
+          selectedAreas: selectedAreas || undefined,
+          resumeUrl: storedResumeKey,
+        },
+        create: {
+          userId: session.userId,
+          specialty,
+          title,
+          clinicName: clinicData?.clinicName || null,
+          bio,
+          linkedinUrl: safeLinkedinUrl,
+          instagramUrl: safeInstagramUrl,
+          websiteUrl: safeWebsiteUrl,
+          sessionTimezone: resolvedSessionTimezone,
+          institution: institution || null,
+          selectedAreas: selectedAreas || undefined,
+          resumeUrl: storedResumeKey,
+        },
+      });
+
+      invalidateServerCacheTag(["specialists", "community-filters"]);
+    }
+
+    // Mark matching CRM lead as JOINED if present
+    await prisma.marketingContact.updateMany({
+      where: {
+        OR: [
+          ...(validInvite?.contactId ? [{ id: validInvite.contactId }] : []),
+          { email: session.email.toLowerCase() },
+        ],
+        pipelineStage: { not: CrmPipelineStage.NONE },
+      },
+      data: {
+        pipelineStage: CrmPipelineStage.JOINED,
+        userId: session.userId,
       },
     });
 
@@ -163,17 +246,22 @@ export async function POST(request: Request) {
     const { notifyAdmin } = await import("@/lib/admin/notifications");
     await notifyAdmin({
       type: "specialist_postulation",
-      title: "Nueva postulación de especialista",
-      body: `${session.email} postuló como ${specialty} (${title}).`,
+      title: isAutoApproved
+        ? "Especialista invitado se unió"
+        : "Nueva postulación de especialista",
+      body: isAutoApproved
+        ? `${session.email} completó su perfil con invitación directa (${specialty}).`
+        : `${session.email} postuló como ${specialty} (${title}).`,
       targetTab: "especialistas",
       metadata: {
         postulationId: postulation.id,
         userId: session.userId,
         specialty,
+        autoApproved: isAutoApproved,
       },
     });
 
-    return NextResponse.json({ ok: true, postulation });
+    return NextResponse.json({ ok: true, postulation, autoApproved: isAutoApproved });
   } catch (error) {
     console.error("Failed to submit application:", error);
     return NextResponse.json({ message: "Error al enviar la aplicación." }, { status: 500 });

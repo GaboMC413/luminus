@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { PlatformLink } from "@/components/ui/PlatformLink";
+import { SpecialistLeadFormButton } from "./SpecialistLeadFormButton";
 
 export function SpecialistsClosingCta() {
   return (
@@ -16,12 +17,13 @@ export function SpecialistsClosingCta() {
               Aplica hoy para sumarte a la plataforma que impulsa y conecta las distintas formas de cuidar el bienestar en Latinoamérica.
             </p>
           </div>
-          <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-4 sm:gap-6 pt-2 w-full">
+          <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-4 sm:gap-5 pt-2 w-full">
+            <SpecialistLeadFormButton label="Sumarme a LUMINUS" />
             <PlatformLink
               href="https://app.luminuslatam.com/unirme/especialista"
-              className="flex sm:inline-flex items-center justify-center py-3.5 px-8 text-base font-normal text-slate-950 bg-white hover:bg-slate-100 rounded-2xl text-center w-full sm:w-auto sm:min-w-[240px] transition-colors"
+              className="flex sm:inline-flex items-center justify-center py-3.5 px-6 text-sm font-normal text-white/90 hover:text-white border border-white/30 hover:border-white/60 rounded-2xl text-center w-full sm:w-auto transition-colors"
             >
-              Registrarme como Especialista
+              Completar registro directo
             </PlatformLink>
           </div>
         </div>

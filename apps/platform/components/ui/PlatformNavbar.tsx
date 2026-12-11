@@ -16,6 +16,7 @@ import {
   User,
   Settings,
   Shield,
+  Megaphone,
   Mail,
   LogOut,
   ChevronDown
@@ -770,14 +771,24 @@ export function PlatformNavbar() {
                     <span>Contáctanos</span>
                   </Link>
                   {userRole === "ADMIN" && (
-                    <Link
-                      href="/admin"
-                      onClick={() => setIsProfileDropdownOpen(false)}
-                      className="group w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium font-jakarta text-slate-700 hover:text-slate-900 hover:bg-slate-50 transition-colors"
-                    >
-                      <Shield className="w-4 h-4 text-slate-400 group-hover:text-slate-900 transition-colors shrink-0" strokeWidth={2} />
-                      <span>Administrador</span>
-                    </Link>
+                    <>
+                      <Link
+                        href="/admin"
+                        onClick={() => setIsProfileDropdownOpen(false)}
+                        className="group w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium font-jakarta text-slate-700 hover:text-slate-900 hover:bg-slate-50 transition-colors"
+                      >
+                        <Shield className="w-4 h-4 text-slate-400 group-hover:text-slate-900 transition-colors shrink-0" strokeWidth={2} />
+                        <span>Administrador</span>
+                      </Link>
+                      <Link
+                        href="/admin/marketing"
+                        onClick={() => setIsProfileDropdownOpen(false)}
+                        className="group w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium font-jakarta text-slate-700 hover:text-slate-900 hover:bg-slate-50 transition-colors"
+                      >
+                        <Megaphone className="w-4 h-4 text-slate-400 group-hover:text-slate-900 transition-colors shrink-0" strokeWidth={2} />
+                        <span>Marketing Centre</span>
+                      </Link>
+                    </>
                   )}
                 </div>
 

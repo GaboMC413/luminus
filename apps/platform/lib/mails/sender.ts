@@ -20,6 +20,11 @@ import {
   SPECIALIST_APPROVED_EMAIL_SUBJECT,
   type SpecialistApprovedEmailOptions,
 } from "./specialistApproved";
+import {
+  renderSpecialistInviteEmailHtml,
+  SPECIALIST_INVITE_EMAIL_SUBJECT,
+  type SpecialistInviteEmailOptions,
+} from "./specialistInvite";
 
 function isSesConfigured() {
   if (process.env.NODE_ENV === "production") {
@@ -475,6 +480,24 @@ export async function sendSpecialistApprovedEmail(
     textBody,
     actionName: "Aprobación de Especialista",
     checkDuplicateSubject: SPECIALIST_APPROVED_EMAIL_SUBJECT,
+  });
+}
+
+export async function sendSpecialistInviteEmail(
+  email: string,
+  options: SpecialistInviteEmailOptions
+) {
+  const name = options.name?.trim() || "";
+  const greeting = name ? `Hola ${name},` : "Hola,";
+  const subject = SPECIALIST_INVITE_EMAIL_SUBJECT;
+  const htmlBody = renderSpecialistInviteEmailHtml(options);
+  const textBody = `${greeting} te invitamos a formar parte de la Red de Especialistas LUMINUS. Completa tu perfil con aprobación directa aquí: ${options.inviteUrl}`;
+  return sendStandardTransactionalEmail({
+    email,
+    subject,
+    htmlBody,
+    textBody,
+    actionName: "Invitación de Especialista",
   });
 }
 

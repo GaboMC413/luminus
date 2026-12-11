@@ -93,7 +93,7 @@ function walkAdminFiles(dir: string): string[] {
   for (const entry of entries) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (entry.name === "email-marketing") continue;
+      if (entry.name === "email-marketing" || entry.name === "marketing") continue;
       files.push(...walkAdminFiles(full));
     } else if (/\.(ts|tsx)$/.test(entry.name)) {
       files.push(full);

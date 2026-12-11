@@ -44,6 +44,13 @@ export default function SpecialistUnirmeClient() {
   const [errorField, setErrorField] = useState<string | null>(null);
   const [statusError, setStatusError] = useState("");
   const [submissionError, setSubmissionError] = useState("");
+  const [inviteToken, setInviteToken] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const token = new URLSearchParams(window.location.search).get("invite");
+    if (token) setInviteToken(token);
+  }, []);
 
   const checkAppStatus = async () => {
     setCheckingStatus(true);
@@ -196,6 +203,7 @@ export default function SpecialistUnirmeClient() {
                 institution: c.institution || null,
               }))
             : [],
+        inviteToken: inviteToken || undefined,
       };
 
       const response = await fetch("/api/especialistas/postulate", {
@@ -306,6 +314,8 @@ export default function SpecialistUnirmeClient() {
                     setErrorField={setErrorField}
                     onNext={() => goToStep(3)}
                     onBack={() => goToStep(1)}
+                    onQuickSubmit={handleSubmit}
+                    quickSubmitLoading={loading}
                   />
                 )}
 

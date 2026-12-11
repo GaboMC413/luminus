@@ -216,11 +216,11 @@ export function AdminSidebar({
 
         <div className="pt-3">
           <a
-            href="/admin/email-marketing"
+            href="/admin/marketing"
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => onCloseMobile?.()}
-            aria-label="Email marketing (abrir en nueva pestaña)"
+            aria-label="Marketing y CRM (abrir en nueva pestaña)"
             className={`w-full h-9 rounded-xl flex items-center transition-colors border border-slate-200 bg-slate-50/80 hover:bg-slate-100 hover:border-slate-300 text-slate-800 font-semibold text-label outline-none ${
               isCollapsed ? "justify-center px-0" : "px-2.5 gap-2.5"
             }`}

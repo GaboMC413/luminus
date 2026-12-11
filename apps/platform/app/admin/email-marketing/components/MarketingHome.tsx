@@ -1,7 +1,17 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { Copy, Mail, Plus, RefreshCw, Target, Users } from "lucide-react";
+import {
+  ArrowRight,
+  Copy,
+  Link2,
+  Mail,
+  Plus,
+  RefreshCw,
+  Send,
+  Target,
+  Users,
+} from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -17,8 +27,15 @@ interface AwsMetrics {
   sendingEnabled: boolean;
 }
 
+interface CrmSummary {
+  total: number;
+  newCount: number;
+  invitedCount: number;
+  joinedCount: number;
+}
+
 interface MarketingHomeProps {
-  onNavigateTab: (tab: "contacts" | "audiences" | "campaigns" | "send") => void;
+  onNavigateTab: (tab: "crm" | "contacts" | "audiences" | "campaigns" | "send") => void;
   onNewCampaign: () => void;
   onEditCampaign: (campaign: MarketingCampaignDTO) => void;
   onViewMetrics: (campaignId: string) => void;
@@ -35,6 +52,8 @@ export function MarketingHome({
   const { notify } = useAdminFeedback();
   const [summary, setSummary] = useState<MarketingDashboardSummary | null>(null);
   const [awsMetrics, setAwsMetrics] = useState<AwsMetrics | null>(null);
+  const [crmSummary, setCrmSummary] = useState<CrmSummary | null>(null);
+  const [activeInvites, setActiveInvites] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
@@ -47,6 +66,8 @@ export function MarketingHome({
         const data = await res.json();
         setSummary(data.summary || null);
         setAwsMetrics(data.awsMetrics || null);
+        setCrmSummary(data.crm || null);
+        setActiveInvites(typeof data.activeInvites === "number" ? data.activeInvites : null);
       }
     } catch (err) {
       console.error("Failed to load marketing summary:", err);
@@ -56,7 +77,7 @@ export function MarketingHome({
   }, []);
 
   useEffect(() => {
-    loadSummary();
+    void loadSummary();
   }, [loadSummary]);
 
   const handleSyncAll = async () => {
@@ -70,21 +91,21 @@ export function MarketingHome({
         notify({
           type: data.sesError ? "warning" : "success",
           title: "Sincronización completada",
-          message: data.message || "Base de datos y supresiones SES sincronizadas.",
+          message: "Los contactos y estados de entrega fueron actualizados.",
         });
         await loadSummary();
       } else {
         notify({
           type: "error",
           title: "Error al sincronizar",
-          message: data.error || "No se pudo sincronizar la base.",
+          message: data.error || "No se pudo sincronizar la lista de contactos.",
         });
       }
     } catch {
       notify({
         type: "error",
         title: "Error de conexión",
-        message: "Error de conexión al sincronizar.",
+        message: "No se pudo completar la sincronización.",
       });
     } finally {
       setSyncing(false);
@@ -104,117 +125,156 @@ export function MarketingHome({
   const pct = (num = 0, den = 0) => (den > 0 ? `${Math.round((num / den) * 1000) / 10}%` : "0%");
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-5">
       <AdminPageHeader
-        title="Email Marketing"
+        title="Inicio"
         actions={
           <>
-            <Button type="button" variant="secondary" size="md" onClick={handleSyncAll} disabled={syncing}>
-              <RefreshCw className={`w-4 h-4 mr-1.5 ${syncing ? "animate-spin" : ""}`} />
-              <span>{syncing ? "Sincronizando..." : "Sincronizar SES"}</span>
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              onClick={handleSyncAll}
+              disabled={syncing}
+              className="gap-1.5"
+            >
+              <RefreshCw className={`w-4 h-4 ${syncing ? "animate-spin" : ""}`} />
+              <span>{syncing ? "Sincronizando..." : "Sincronizar contactos"}</span>
             </Button>
 
-            <button
+            <Button
               type="button"
-              onClick={() => onNavigateTab("contacts")}
-              className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-label font-semibold transition-colors cursor-pointer"
+              variant="primary"
+              size="md"
+              onClick={onNewCampaign}
+              className="gap-1.5"
             >
-              <Users className="w-4 h-4" />
-              <span>Contactos</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigateTab("campaigns")}
-              className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-slate-900 hover:bg-black text-white text-label font-semibold transition-colors cursor-pointer"
-            >
-              <Mail className="w-4 h-4" />
-              <span>Campañas</span>
-            </button>
+              <Plus className="w-4 h-4" />
+              <span>Nueva campaña</span>
+            </Button>
           </>
         }
       />
 
-      {/* Restrained Neutral Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <AdminCard className="p-4">
-          <div className="text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500">
-            Contactos Activos
+        <button
+          type="button"
+          onClick={() => onNavigateTab("crm")}
+          className="text-left bg-white rounded-2xl border border-slate-200/90 hover:border-slate-300 p-4 shadow-none transition-colors cursor-pointer"
+        >
+          <div className="flex items-center justify-between text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500">
+            <span>CRM</span>
+            <Target className="w-3.5 h-3.5 text-slate-400" />
           </div>
-          <div className="mt-1 text-title-page text-slate-900">
+          <div className="mt-1.5 text-title-page text-slate-900 tabular-nums">
+            {loading ? "—" : (crmSummary?.total ?? 0).toLocaleString()}
+          </div>
+          <div className="mt-1 text-meta text-slate-500 flex items-center justify-between gap-1">
+            <span className="truncate">
+              {loading
+                ? "—"
+                : `${crmSummary?.newCount ?? 0} nuevos · ${crmSummary?.invitedCount ?? 0} invitados`}
+            </span>
+            <ArrowRight className="w-3 h-3 shrink-0 text-slate-400" />
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab("contacts")}
+          className="text-left bg-white rounded-2xl border border-slate-200/90 hover:border-slate-300 p-4 shadow-none transition-colors cursor-pointer"
+        >
+          <div className="flex items-center justify-between text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500">
+            <span>Contactos activos</span>
+            <Users className="w-3.5 h-3.5 text-slate-400" />
+          </div>
+          <div className="mt-1.5 text-title-page text-slate-900 tabular-nums">
             {loading ? "—" : (summary?.contacts.active ?? 0).toLocaleString()}
           </div>
-          <div className="mt-0.5 text-meta text-slate-400">
-            de {(summary?.contacts.total ?? 0).toLocaleString()} totales
+          <div className="mt-1 text-meta text-slate-500 flex items-center justify-between gap-1">
+            <span className="truncate">
+              {loading
+                ? "—"
+                : `de ${(summary?.contacts.total ?? 0).toLocaleString()} · ${(
+                    (summary?.contacts.bounced ?? 0) + (summary?.contacts.complaint ?? 0)
+                  ).toLocaleString()} bajas`}
+            </span>
+            <ArrowRight className="w-3 h-3 shrink-0 text-slate-400" />
           </div>
-        </AdminCard>
+        </button>
 
-        <AdminCard className="p-4">
-          <div className="text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500">
-            Desuscritos
+        <button
+          type="button"
+          onClick={() => onNavigateTab("audiences")}
+          className="text-left bg-white rounded-2xl border border-slate-200/90 hover:border-slate-300 p-4 shadow-none transition-colors cursor-pointer"
+        >
+          <div className="flex items-center justify-between text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500">
+            <span>Audiencias</span>
+            <Target className="w-3.5 h-3.5 text-slate-400" />
           </div>
-          <div className="mt-1 text-title-page text-slate-900">
-            {loading ? "—" : (summary?.contacts.unsubscribed ?? 0).toLocaleString()}
-          </div>
-          <div className="mt-0.5 text-meta text-slate-400">Excluidos</div>
-        </AdminCard>
-
-        <AdminCard className="p-4">
-          <div className="text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500">
-            Rebotes / Quejas
-          </div>
-          <div className="mt-1 text-title-page text-slate-900">
-            {loading
-              ? "—"
-              : ((summary?.contacts.bounced ?? 0) + (summary?.contacts.complaint ?? 0)).toLocaleString()}
-          </div>
-          <div className="mt-0.5 text-meta text-slate-400">Supresión SES</div>
-        </AdminCard>
-
-        <AdminCard className="p-4">
-          <div className="text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500">
-            Audiencias
-          </div>
-          <div className="mt-1 text-title-page text-slate-900">
+          <div className="mt-1.5 text-title-page text-slate-900 tabular-nums">
             {loading ? "—" : summary?.audiencesCount ?? 0}
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigateTab("audiences")}
-            className="mt-0.5 inline-flex items-center gap-1 text-meta font-semibold text-slate-700 hover:underline bg-transparent border-none p-0 cursor-pointer"
-          >
-            <Target className="w-3 h-3" />
-            <span>Ver segmentos →</span>
-          </button>
-        </AdminCard>
+          <div className="mt-1 text-meta text-slate-500 flex items-center justify-between gap-1">
+            <span className="truncate">Segmentos activos</span>
+            <ArrowRight className="w-3 h-3 shrink-0 text-slate-400" />
+          </div>
+        </button>
 
-        <AdminCard className="p-4">
-          <div className="text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500">
-            Cuota SES (24h)
+        <button
+          type="button"
+          onClick={() => onNavigateTab("campaigns")}
+          className="text-left bg-white rounded-2xl border border-slate-200/90 hover:border-slate-300 p-4 shadow-none transition-colors cursor-pointer"
+        >
+          <div className="flex items-center justify-between text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500">
+            <span>Envíos recientes</span>
+            <Send className="w-3.5 h-3.5 text-slate-400" />
           </div>
-          <div className="mt-1 text-title-page text-slate-900">
-            {awsMetrics ? `${awsMetrics.sentLast24Hours.toLocaleString()}` : "—"}
+          <div className="mt-1.5 text-title-page text-slate-900 tabular-nums">
+            {awsMetrics ? awsMetrics.sentLast24Hours.toLocaleString() : "—"}
           </div>
-          <div className="mt-0.5 text-meta text-slate-400">
-            {awsMetrics
-              ? `Límite ${awsMetrics.max24HourSend.toLocaleString()}`
-              : "SES no conectado"}
+          <div className="mt-1 text-meta text-slate-500 flex items-center justify-between gap-1">
+            <span className="truncate">
+              {awsMetrics
+                ? `Límite diario ${awsMetrics.max24HourSend.toLocaleString()}`
+                : "Sin conexión"}
+            </span>
+            <ArrowRight className="w-3 h-3 shrink-0 text-slate-400" />
           </div>
-        </AdminCard>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab("crm")}
+          className="text-left bg-white rounded-2xl border border-slate-200/90 hover:border-slate-300 p-4 shadow-none transition-colors cursor-pointer"
+        >
+          <div className="flex items-center justify-between text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500">
+            <span>Invitaciones activas</span>
+            <Link2 className="w-3.5 h-3.5 text-slate-400" />
+          </div>
+          <div className="mt-1.5 text-title-page text-slate-900 tabular-nums">
+            {loading ? "—" : activeInvites ?? 0}
+          </div>
+          <div className="mt-1 text-meta text-slate-500 flex items-center justify-between gap-1">
+            <span className="truncate">
+              {loading ? "—" : `${crmSummary?.joinedCount ?? 0} unidos desde CRM`}
+            </span>
+            <ArrowRight className="w-3 h-3 shrink-0 text-slate-400" />
+          </div>
+        </button>
       </div>
 
-      {/* Recent Campaigns Table */}
       <AdminCard>
         <div className="px-5 py-4 border-b border-slate-200/80 bg-white flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-title-section text-slate-900">Campañas Recientes</h2>
-          <button
+          <h2 className="text-title-section text-slate-900">Campañas recientes</h2>
+          <Button
             type="button"
-            onClick={onNewCampaign}
-            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-slate-900 hover:bg-black text-white text-label font-semibold transition-colors cursor-pointer"
+            variant="ghost"
+            size="sm"
+            onClick={() => onNavigateTab("campaigns")}
           >
-            <Plus className="w-4 h-4" />
-            <span>Nueva Campaña</span>
-          </button>
+            Ver todas
+          </Button>
         </div>
 
         <div className="overflow-x-auto">
@@ -262,62 +322,70 @@ export function MarketingHome({
                           cmp.status === "COMPLETED"
                             ? "success"
                             : cmp.status === "SENDING"
-                            ? "warning"
-                            : "neutral"
+                              ? "warning"
+                              : "neutral"
                         }
                       >
                         {cmp.status === "COMPLETED"
                           ? "Enviada"
                           : cmp.status === "SENDING"
-                          ? "Enviando"
-                          : cmp.status === "PAUSED"
-                          ? "Pausada"
-                          : "Borrador"}
+                            ? "Enviando"
+                            : cmp.status === "PAUSED"
+                              ? "Pausada"
+                              : "Borrador"}
                       </AdminBadge>
                     </td>
                     <td className="px-5 py-3.5 text-slate-600">
-                      {cmp.audienceName || "Todos"}
+                      {cmp.audienceName || "Todos los contactos"}
                     </td>
-                    <td className="px-5 py-3.5 font-semibold text-slate-900">
+                    <td className="px-5 py-3.5 font-semibold text-slate-900 tabular-nums">
                       {cmp.sentCount.toLocaleString()}
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td className="px-5 py-3.5 tabular-nums">
                       {cmp.openedCount ? (
                         <span className="font-semibold text-slate-900">
-                          {cmp.openedCount} ({pct(cmp.openedCount, cmp.deliveredCount || cmp.sentCount)})
+                          {cmp.openedCount.toLocaleString()}{" "}
+                          <span className="text-slate-500 font-normal">
+                            · {pct(cmp.openedCount, cmp.deliveredCount || cmp.sentCount)}
+                          </span>
                         </span>
                       ) : (
                         <span className="text-slate-400">—</span>
                       )}
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td className="px-5 py-3.5 tabular-nums">
                       {cmp.clickedCount ? (
                         <span className="font-semibold text-slate-900">
-                          {cmp.clickedCount} ({pct(cmp.clickedCount, cmp.deliveredCount || cmp.sentCount)})
+                          {cmp.clickedCount.toLocaleString()}{" "}
+                          <span className="text-slate-500 font-normal">
+                            · {pct(cmp.clickedCount, cmp.deliveredCount || cmp.sentCount)}
+                          </span>
                         </span>
                       ) : (
                         <span className="text-slate-400">—</span>
                       )}
                     </td>
                     <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-2">
-                        <button
+                      <div className="inline-flex items-center gap-1.5">
+                        <Button
                           type="button"
+                          variant="soft"
+                          size="sm"
                           onClick={() =>
                             cmp.status === "COMPLETED" ? onViewMetrics(cmp.id) : onEditCampaign(cmp)
                           }
-                          className="inline-flex items-center h-8 px-3 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 text-label font-medium transition-colors cursor-pointer"
                         >
-                          {cmp.status === "COMPLETED" ? "Métricas" : "Editar"}
-                        </button>
+                          {cmp.status === "COMPLETED" ? "Ver métricas" : "Editar"}
+                        </Button>
                         <Button
                           type="button"
                           variant="soft"
                           size="sm"
                           onClick={() => handleDuplicate(cmp)}
                           disabled={duplicatingId === cmp.id}
+                          className="gap-1"
                         >
-                          <Copy className="w-3.5 h-3.5 mr-1" />
+                          <Copy className="w-3.5 h-3.5" />
                           <span>{duplicatingId === cmp.id ? "Copiando..." : "Duplicar"}</span>
                         </Button>
                       </div>

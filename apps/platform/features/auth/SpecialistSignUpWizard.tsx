@@ -111,6 +111,26 @@ export default function SpecialistSignUpWizard() {
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const turnstileRef = useRef<TurnstileInstance | undefined>(undefined);
   const [existingAccountEmail, setExistingAccountEmail] = useState<string | null>(null);
+  const [inviteToken, setInviteToken] = useState<string | null>(null);
+  const [inviteValid, setInviteValid] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const token = new URLSearchParams(window.location.search).get("invite");
+    if (!token) return;
+    setInviteToken(token);
+    fetch(`/api/especialistas/invite?token=${encodeURIComponent(token)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.valid) {
+          setInviteValid(true);
+          if (data.email) {
+            setEmail((prev) => prev || data.email);
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const hasMinLength = password.length >= 8;
   const hasLetter = /[a-zA-Z]/.test(password);
@@ -480,6 +500,7 @@ export default function SpecialistSignUpWizard() {
               institution: c.institution || null,
             }))
             : [],
+        inviteToken: inviteToken || undefined,
       };
 
       const response = await fetch("/api/especialistas/postulate", {
@@ -758,6 +779,8 @@ export default function SpecialistSignUpWizard() {
                 setErrorField={setErrorField}
                 onNext={() => goToStep(5)}
                 onBack={() => goToStep(3)}
+                onQuickSubmit={handleSubmit}
+                quickSubmitLoading={loading}
               />
             )}
 
