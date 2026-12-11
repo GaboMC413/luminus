@@ -277,13 +277,13 @@ export function EmailLogsTab({ emailLogs }: EmailLogsTabProps) {
         title="Correos enviados"
         actions={
           <a
-            href="/admin/email-marketing"
+            href="/admin/marketing"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-slate-900 hover:bg-black text-white text-label font-semibold transition-colors"
           >
             <Megaphone className="w-4 h-4" />
-            <span>Estudio de Email Marketing</span>
+            <span>Marketing Centre</span>
           </a>
         }
       />

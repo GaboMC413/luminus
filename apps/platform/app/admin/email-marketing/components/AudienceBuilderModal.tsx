@@ -1,27 +1,19 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  Calendar,
-  Eye,
-  Filter,
-  Globe,
-  Mail,
-  RotateCcw,
-  Search,
-  Sparkles,
-  Tag,
-  UserCheck,
-  X,
-} from "lucide-react";
+import { Eye, RotateCcw } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { InputField } from "@/components/ui/InputField";
+import { Modal } from "@/components/ui/Modal";
+import { SearchBar } from "@/components/ui/SearchBar";
 import {
   AudienceBuilderCatalog,
   AudienceFilters,
   MarketingAudienceDTO,
   MarketingContactDTO,
 } from "@/lib/marketing/types";
-import { AudiencePreviewModal } from "./AudiencePreviewModal";
 import { useAdminFeedback } from "../../components/AdminFeedbackProvider";
+import { AudiencePreviewModal } from "./AudiencePreviewModal";
 
 interface AudienceBuilderModalProps {
   isOpen: boolean;
@@ -51,7 +43,7 @@ const QUICK_PRESETS: Array<{ label: string; filters: AudienceFilters }> = [
     filters: { ...DEFAULT_FILTERS, registrationStatus: "NOT_REGISTERED" },
   },
   {
-    label: "Sin onboarding",
+    label: "Perfil incompleto",
     filters: {
       ...DEFAULT_FILTERS,
       registrationStatus: "REGISTERED",
@@ -86,6 +78,10 @@ function toggleArrayValue(list: string[] | undefined, value: string): string[] |
     ? current.filter((v) => v !== value)
     : [...current, value];
   return next.length > 0 ? next : undefined;
+}
+
+function formatSelectionHeading(title: string, count: number) {
+  return count > 0 ? `${title} · ${count}` : title;
 }
 
 export function AudienceBuilderModal({
@@ -157,7 +153,7 @@ export function AudienceBuilderModal({
   useEffect(() => {
     if (!isOpen) return;
     const timer = setTimeout(() => {
-      fetchPreview(filters, false);
+      void fetchPreview(filters, false);
     }, 220);
     return () => clearTimeout(timer);
   }, [isOpen, filters, fetchPreview]);
@@ -178,7 +174,11 @@ export function AudienceBuilderModal({
 
   const handleSave = async () => {
     if (!name.trim()) {
-      notify({ type: "warning", title: "Nombre requerido", message: "Ingresa un nombre para la audiencia." });
+      notify({
+        type: "warning",
+        title: "Nombre requerido",
+        message: "Ingresa un nombre para la audiencia.",
+      });
       return;
     }
     setSaving(true);
@@ -195,7 +195,11 @@ export function AudienceBuilderModal({
       });
       const data = await res.json();
       if (!res.ok) {
-        notify({ type: "error", title: "Error al guardar", message: data.error || "No se pudo guardar la audiencia." });
+        notify({
+          type: "error",
+          title: "Error al guardar",
+          message: data.error || "No se pudo guardar la audiencia.",
+        });
         return;
       }
       onSaved(data.audience);
@@ -205,680 +209,606 @@ export function AudienceBuilderModal({
     }
   };
 
-  if (!isOpen) return null;
-
   const pillClass = (active: boolean) =>
-    `px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+    `h-8.5 px-3 rounded-xl text-label border transition-colors cursor-pointer ${
       active
-        ? "bg-[#2970b7] text-white border-[#2970b7]"
-        : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+        ? "bg-slate-900 text-white border-slate-900"
+        : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900"
     }`;
 
   return (
     <>
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
-        <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
-          {/* Header */}
-          <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200 text-[#2970b7] flex items-center justify-center">
-                <Filter className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="font-bold text-slate-900 text-base">
-                  {editingAudience ? "Editar Audiencia Dinámica" : "Nueva Audiencia Dinámica"}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Segmentación en tiempo real sincronizada con usuarios, perfiles y eventos.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
-          {/* Body */}
-          <div className="overflow-y-auto p-6 space-y-6 flex-1">
-            {/* Quick Presets */}
-            <div>
-              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
-                <Sparkles className="w-3.5 h-3.5 text-[#2970b7]" />
-                Plantillas rápidas de segmentación
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {QUICK_PRESETS.map((preset) => (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    onClick={() => {
-                      setFilters(preset.filters);
-                      if (!name.trim()) setName(preset.label);
-                    }}
-                    className="px-3 py-1.5 rounded-full text-xs font-medium bg-blue-50/80 text-[#2970b7] border border-blue-200 hover:bg-blue-100 transition-colors"
-                  >
-                    + {preset.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Name & Description */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Nombre de la Audiencia *
-                </label>
-                <input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Ej. Inscritos Webinar IA sin registro"
-                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-[#2970b7]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Descripción (opcional)
-                </label>
-                <input
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Propósito de esta audiencia..."
-                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-[#2970b7]"
-                />
-              </div>
-            </div>
-
-            {/* Section 1 & 2: Platform Registration, Profile, Plan, Role & Interests */}
-            <div className="border border-slate-200 rounded-xl p-4 space-y-4">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
-                <UserCheck className="w-4 h-4 text-[#2970b7]" />
-                1. Estado en Plataforma y Perfil
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                    Registro en Plataforma
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(
-                      [
-                        { val: "ALL", label: "Todos" },
-                        { val: "REGISTERED", label: "Registrados" },
-                        { val: "NOT_REGISTERED", label: "No registrados" },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.val}
-                        type="button"
-                        onClick={() => setFilters({ ...filters, registrationStatus: opt.val })}
-                        className={pillClass((filters.registrationStatus || "ALL") === opt.val)}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                    Onboarding
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(
-                      [
-                        { val: "ALL", label: "Todos" },
-                        { val: "ONBOARDED", label: "Completado" },
-                        { val: "INCOMPLETE", label: "Incompleto" },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.val}
-                        type="button"
-                        onClick={() => setFilters({ ...filters, onboardingStatus: opt.val })}
-                        className={pillClass((filters.onboardingStatus || "ALL") === opt.val)}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                    Plan / Tier
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(
-                      [
-                        { val: "ALL", label: "Todos" },
-                        { val: "FREE", label: "FREE" },
-                        { val: "MECENAS", label: "MECENAS" },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.val}
-                        type="button"
-                        onClick={() => setFilters({ ...filters, userTier: opt.val })}
-                        className={pillClass((filters.userTier || "ALL") === opt.val)}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                    Rol de Especialista
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(
-                      [
-                        { val: "ALL", label: "Todos" },
-                        { val: "SPECIALIST", label: "Especialistas" },
-                        { val: "NON_SPECIALIST", label: "No especialistas" },
-                        { val: "POSTULATION_PENDING", label: "Postulación pendiente" },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.val}
-                        type="button"
-                        onClick={() => setFilters({ ...filters, specialistRole: opt.val })}
-                        className={pillClass((filters.specialistRole || "ALL") === opt.val)}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {catalog && catalog.interestCategories.length > 0 && (
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                    Categorías de Interés (plataforma)
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {catalog.interestCategories.map((cat) => {
-                      const active = (filters.interestCategoryIds || []).includes(cat.id);
-                      return (
-                        <button
-                          key={cat.id}
-                          type="button"
-                          onClick={() =>
-                            setFilters({
-                              ...filters,
-                              interestCategoryIds: toggleArrayValue(
-                                filters.interestCategoryIds,
-                                cat.id
-                              ),
-                            })
-                          }
-                          className={pillClass(active)}
-                        >
-                          {cat.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Section 3: Events */}
-            <div className="border border-slate-200 rounded-xl p-4 space-y-4">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
-                <Calendar className="w-4 h-4 text-[#2970b7]" />
-                2. Participación en Eventos
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                    Inscripción a Eventos
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(
-                      [
-                        { val: "ALL", label: "Cualquiera" },
-                        { val: "ANY_EVENT", label: "Algún evento" },
-                        { val: "UPCOMING_EVENTS", label: "Próximos" },
-                        { val: "PAST_EVENTS", label: "Pasados" },
-                        { val: "SPECIFIC_EVENTS", label: "Eventos específicos" },
-                        { val: "NO_EVENTS", label: "Sin eventos" },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.val}
-                        type="button"
-                        onClick={() => setFilters({ ...filters, eventParticipation: opt.val })}
-                        className={pillClass((filters.eventParticipation || "ALL") === opt.val)}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                    Asistencia
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(
-                      [
-                        { val: "ALL", label: "Todos" },
-                        { val: "ATTENDED", label: "Asistió" },
-                        { val: "NO_SHOW", label: "No asistió" },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.val}
-                        type="button"
-                        onClick={() => setFilters({ ...filters, eventAttendance: opt.val })}
-                        className={pillClass((filters.eventAttendance || "ALL") === opt.val)}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {filters.eventParticipation === "SPECIFIC_EVENTS" && catalog && (
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-slate-700">
-                      Incluir inscritos en estos eventos ({(filters.includeEventIds || []).length})
-                    </span>
-                    <div className="relative w-56">
-                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
-                      <input
-                        value={eventSearch}
-                        onChange={(e) => setEventSearch(e.target.value)}
-                        placeholder="Buscar evento..."
-                        className="w-full pl-8 pr-2.5 py-1 text-xs bg-white border border-slate-200 rounded-lg"
-                      />
-                    </div>
-                  </div>
-                  <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
-                    {filteredIncludeEvents.map((ev) => {
-                      const checked = (filters.includeEventIds || []).includes(ev.id);
-                      return (
-                        <label
-                          key={ev.id}
-                          className="flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-white cursor-pointer text-xs"
-                        >
-                          <span className="flex items-center gap-2 text-slate-700">
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() =>
-                                setFilters({
-                                  ...filters,
-                                  includeEventIds: toggleArrayValue(
-                                    filters.includeEventIds,
-                                    ev.id
-                                  ),
-                                })
-                              }
-                            />
-                            <span className="font-medium">{ev.title}</span>
-                          </span>
-                          <span className="text-[11px] text-slate-400">
-                            {ev.inscriptionCount} inscritos
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {catalog && catalog.events.length > 0 && (
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-slate-700">
-                      Excluir inscritos en eventos ({(filters.excludeEventIds || []).length})
-                    </span>
-                    <div className="relative w-56">
-                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
-                      <input
-                        value={excludeEventSearch}
-                        onChange={(e) => setExcludeEventSearch(e.target.value)}
-                        placeholder="Buscar evento a excluir..."
-                        className="w-full pl-8 pr-2.5 py-1 text-xs bg-white border border-slate-200 rounded-lg"
-                      />
-                    </div>
-                  </div>
-                  <div className="max-h-28 overflow-y-auto space-y-1 pr-1">
-                    {filteredExcludeEvents.map((ev) => {
-                      const checked = (filters.excludeEventIds || []).includes(ev.id);
-                      return (
-                        <label
-                          key={ev.id}
-                          className="flex items-center justify-between px-2.5 py-1 rounded-lg hover:bg-white cursor-pointer text-xs"
-                        >
-                          <span className="flex items-center gap-2 text-slate-700">
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() =>
-                                setFilters({
-                                  ...filters,
-                                  excludeEventIds: toggleArrayValue(
-                                    filters.excludeEventIds,
-                                    ev.id
-                                  ),
-                                })
-                              }
-                            />
-                            <span>{ev.title}</span>
-                          </span>
-                          <span className="text-[11px] text-slate-400">
-                            {ev.inscriptionCount}
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Section 4: Location & Profession */}
-            {catalog && (
-              <div className="border border-slate-200 rounded-xl p-4 space-y-4">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
-                  <Globe className="w-4 h-4 text-[#2970b7]" />
-                  3. Ubicación y Profesión
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                      Países ({(filters.countries || []).length})
-                    </label>
-                    <div className="max-h-32 overflow-y-auto border border-slate-200 rounded-xl p-2 space-y-1 bg-slate-50/50">
-                      {catalog.countries.map((country) => (
-                        <label
-                          key={country}
-                          className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer px-1.5 py-0.5 rounded hover:bg-white"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={(filters.countries || []).includes(country)}
-                            onChange={() =>
-                              setFilters({
-                                ...filters,
-                                countries: toggleArrayValue(filters.countries, country),
-                              })
-                            }
-                          />
-                          <span className="truncate">{country}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                      Ciudades ({(filters.cities || []).length})
-                    </label>
-                    <div className="max-h-32 overflow-y-auto border border-slate-200 rounded-xl p-2 space-y-1 bg-slate-50/50">
-                      {catalog.cities.map((city) => (
-                        <label
-                          key={city}
-                          className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer px-1.5 py-0.5 rounded hover:bg-white"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={(filters.cities || []).includes(city)}
-                            onChange={() =>
-                              setFilters({
-                                ...filters,
-                                cities: toggleArrayValue(filters.cities, city),
-                              })
-                            }
-                          />
-                          <span className="truncate">{city}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                      Profesiones ({(filters.professions || []).length})
-                    </label>
-                    <div className="max-h-32 overflow-y-auto border border-slate-200 rounded-xl p-2 space-y-1 bg-slate-50/50">
-                      {catalog.professions.map((prof) => (
-                        <label
-                          key={prof}
-                          className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer px-1.5 py-0.5 rounded hover:bg-white"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={(filters.professions || []).includes(prof)}
-                            onChange={() =>
-                              setFilters({
-                                ...filters,
-                                professions: toggleArrayValue(filters.professions, prof),
-                              })
-                            }
-                          />
-                          <span className="truncate">{prof}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Section 5: Source & Tags */}
-            {catalog && (
-              <div className="border border-slate-200 rounded-xl p-4 space-y-4">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
-                  <Tag className="w-4 h-4 text-[#2970b7]" />
-                  4. Origen y Etiquetas
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                      Origen ({(filters.sources || []).length})
-                    </label>
-                    <div className="max-h-28 overflow-y-auto border border-slate-200 rounded-xl p-2 space-y-1 bg-slate-50/50">
-                      {catalog.sources.map((src) => (
-                        <label
-                          key={src}
-                          className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer px-1.5 py-0.5 rounded hover:bg-white"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={(filters.sources || []).includes(src)}
-                            onChange={() =>
-                              setFilters({
-                                ...filters,
-                                sources: toggleArrayValue(filters.sources, src),
-                              })
-                            }
-                          />
-                          <span className="truncate">{src}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                      Incluir etiquetas ({(filters.tags || []).length})
-                    </label>
-                    <div className="max-h-28 overflow-y-auto border border-slate-200 rounded-xl p-2 space-y-1 bg-slate-50/50">
-                      {catalog.tags.map((tag) => (
-                        <label
-                          key={tag}
-                          className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer px-1.5 py-0.5 rounded hover:bg-white"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={(filters.tags || []).includes(tag)}
-                            onChange={() =>
-                              setFilters({
-                                ...filters,
-                                tags: toggleArrayValue(filters.tags, tag),
-                              })
-                            }
-                          />
-                          <span className="truncate">{tag}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                      Excluir etiquetas ({(filters.excludeTags || []).length})
-                    </label>
-                    <div className="max-h-28 overflow-y-auto border border-slate-200 rounded-xl p-2 space-y-1 bg-slate-50/50">
-                      {catalog.tags.map((tag) => (
-                        <label
-                          key={tag}
-                          className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer px-1.5 py-0.5 rounded hover:bg-white"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={(filters.excludeTags || []).includes(tag)}
-                            onChange={() =>
-                              setFilters({
-                                ...filters,
-                                excludeTags: toggleArrayValue(filters.excludeTags, tag),
-                              })
-                            }
-                          />
-                          <span className="truncate">{tag}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Section 6: Email Engagement & Recency */}
-            <div className="border border-slate-200 rounded-xl p-4 space-y-4">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
-                <Mail className="w-4 h-4 text-[#2970b7]" />
-                5. Engagement de Email y Recencia
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-                <div className="md:col-span-1">
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                    Interacción histórica
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(
-                      [
-                        { val: "ALL", label: "Todos" },
-                        { val: "OPENED_ANY", label: "Abrió correo" },
-                        { val: "CLICKED_ANY", label: "Hizo clic" },
-                        { val: "NEVER_OPENED", label: "Nunca abrió" },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.val}
-                        type="button"
-                        onClick={() => setFilters({ ...filters, engagement: opt.val })}
-                        className={pillClass((filters.engagement || "ALL") === opt.val)}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                    Alta desde
-                  </label>
-                  <input
-                    type="date"
-                    value={filters.createdAfter ? filters.createdAfter.slice(0, 10) : ""}
-                    onChange={(e) =>
-                      setFilters({
-                        ...filters,
-                        createdAfter: e.target.value || undefined,
-                      })
-                    }
-                    className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                    Alta hasta
-                  </label>
-                  <input
-                    type="date"
-                    value={filters.createdBefore ? filters.createdBefore.slice(0, 10) : ""}
-                    onChange={(e) =>
-                      setFilters({
-                        ...filters,
-                        createdBefore: e.target.value || undefined,
-                      })
-                    }
-                    className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Footer */}
-          <div className="px-6 py-4 border-t border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+      <Modal
+        isOpen={isOpen}
+        onClose={onClose}
+        title={editingAudience ? "Editar audiencia" : "Nueva audiencia"}
+        maxWidth="860px"
+        footer={
+          <div className="w-full flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-xs font-semibold text-[#2970b7]">
+              <span className="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-label font-semibold text-slate-800 tabular-nums">
                 {counting || liveCount === null
-                  ? "Calculando..."
-                  : `${liveCount.toLocaleString()} contactos activos coinciden`}
-              </div>
-              <button
+                  ? "Calculando contactos..."
+                  : `${liveCount.toLocaleString()} ${
+                      liveCount === 1 ? "contacto estimado" : "contactos estimados"
+                    }`}
+              </span>
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => setFilters(DEFAULT_FILTERS)}
-                className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800"
+                className="gap-1"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                Limpiar filtros
-              </button>
+                <span>Limpiar filtros</span>
+              </Button>
             </div>
 
             <div className="flex items-center gap-2">
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="md"
                 onClick={() => fetchPreview(filters, true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 bg-white hover:bg-slate-50 rounded-xl text-xs font-medium text-slate-700"
+                className="gap-1.5"
               >
-                <Eye className="w-3.5 h-3.5" />
-                Revisar destinatarios
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl"
-              >
+                <Eye className="w-4 h-4" />
+                <span>Ver muestra</span>
+              </Button>
+              <Button type="button" variant="secondary" size="md" onClick={onClose}>
                 Cancelar
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="primary"
+                size="md"
                 onClick={handleSave}
                 disabled={saving}
-                className="px-5 py-2 bg-[#2970b7] hover:bg-[#1f5c99] disabled:opacity-60 text-white rounded-xl text-xs font-semibold"
               >
-                {saving ? "Guardando..." : "Guardar Audiencia"}
-              </button>
+                {saving ? "Guardando..." : "Guardar audiencia"}
+              </Button>
+            </div>
+          </div>
+        }
+      >
+        <div className="space-y-5">
+          <div>
+            <div className="text-meta font-jakarta font-bold uppercase tracking-wider text-slate-500 mb-2">
+              Segmentos rápidos
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {QUICK_PRESETS.map((preset) => (
+                <Button
+                  key={preset.label}
+                  type="button"
+                  variant="soft"
+                  size="sm"
+                  onClick={() => {
+                    setFilters(preset.filters);
+                    if (!name.trim()) setName(preset.label);
+                  }}
+                >
+                  {preset.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200/90">
+            <InputField
+              label="Nombre de la audiencia"
+              placeholder="Nombre de la audiencia"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <InputField
+              label="Descripción"
+              placeholder="Descripción breve"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </div>
+
+          <div className="border border-slate-200/90 rounded-2xl p-4 space-y-4">
+            <h4 className="text-title-section text-slate-900">Estado en plataforma</h4>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <div className="text-label text-slate-600 mb-1.5">Registro</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { val: "ALL", label: "Todos" },
+                      { val: "REGISTERED", label: "Registrados" },
+                      { val: "NOT_REGISTERED", label: "No registrados" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.val}
+                      type="button"
+                      onClick={() => setFilters({ ...filters, registrationStatus: opt.val })}
+                      className={pillClass((filters.registrationStatus || "ALL") === opt.val)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="text-label text-slate-600 mb-1.5">Perfil inicial</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { val: "ALL", label: "Todos" },
+                      { val: "ONBOARDED", label: "Completo" },
+                      { val: "INCOMPLETE", label: "Incompleto" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.val}
+                      type="button"
+                      onClick={() => setFilters({ ...filters, onboardingStatus: opt.val })}
+                      className={pillClass((filters.onboardingStatus || "ALL") === opt.val)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="text-label text-slate-600 mb-1.5">Membresía</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { val: "ALL", label: "Todos" },
+                      { val: "FREE", label: "Gratuita" },
+                      { val: "MECENAS", label: "Mecenas" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.val}
+                      type="button"
+                      onClick={() => setFilters({ ...filters, userTier: opt.val })}
+                      className={pillClass((filters.userTier || "ALL") === opt.val)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="text-label text-slate-600 mb-1.5">Rol</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { val: "ALL", label: "Todos" },
+                      { val: "SPECIALIST", label: "Especialistas" },
+                      { val: "NON_SPECIALIST", label: "Miembros generales" },
+                      { val: "POSTULATION_PENDING", label: "Postulación pendiente" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.val}
+                      type="button"
+                      onClick={() => setFilters({ ...filters, specialistRole: opt.val })}
+                      className={pillClass((filters.specialistRole || "ALL") === opt.val)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {catalog && catalog.interestCategories.length > 0 && (
+              <div>
+                <div className="text-label text-slate-600 mb-1.5">Intereses</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {catalog.interestCategories.map((cat) => {
+                    const active = (filters.interestCategoryIds || []).includes(cat.id);
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() =>
+                          setFilters({
+                            ...filters,
+                            interestCategoryIds: toggleArrayValue(
+                              filters.interestCategoryIds,
+                              cat.id
+                            ),
+                          })
+                        }
+                        className={pillClass(active)}
+                      >
+                        {cat.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="border border-slate-200/90 rounded-2xl p-4 space-y-4">
+            <h4 className="text-title-section text-slate-900">Eventos</h4>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <div className="text-label text-slate-600 mb-1.5">Participación</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { val: "ALL", label: "Cualquiera" },
+                      { val: "ANY_EVENT", label: "Algún evento" },
+                      { val: "UPCOMING_EVENTS", label: "Próximos" },
+                      { val: "PAST_EVENTS", label: "Pasados" },
+                      { val: "SPECIFIC_EVENTS", label: "Específicos" },
+                      { val: "NO_EVENTS", label: "Sin eventos" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.val}
+                      type="button"
+                      onClick={() => setFilters({ ...filters, eventParticipation: opt.val })}
+                      className={pillClass((filters.eventParticipation || "ALL") === opt.val)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="text-label text-slate-600 mb-1.5">Asistencia</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { val: "ALL", label: "Todos" },
+                      { val: "ATTENDED", label: "Asistió" },
+                      { val: "NO_SHOW", label: "No asistió" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.val}
+                      type="button"
+                      onClick={() => setFilters({ ...filters, eventAttendance: opt.val })}
+                      className={pillClass((filters.eventAttendance || "ALL") === opt.val)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {filters.eventParticipation === "SPECIFIC_EVENTS" && catalog && (
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-label text-slate-700">
+                    {formatSelectionHeading(
+                      "Eventos incluidos",
+                      (filters.includeEventIds || []).length
+                    )}
+                  </span>
+                  <div className="w-full sm:w-64">
+                    <SearchBar
+                      value={eventSearch}
+                      onChange={setEventSearch}
+                      placeholder="Buscar evento"
+                    />
+                  </div>
+                </div>
+                <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
+                  {filteredIncludeEvents.map((ev) => {
+                    const checked = (filters.includeEventIds || []).includes(ev.id);
+                    return (
+                      <label
+                        key={ev.id}
+                        className="flex items-center justify-between px-2.5 py-1.5 rounded-xl hover:bg-white cursor-pointer text-label"
+                      >
+                        <span className="flex items-center gap-2 text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setFilters({
+                                ...filters,
+                                includeEventIds: toggleArrayValue(filters.includeEventIds, ev.id),
+                              })
+                            }
+                          />
+                          <span className="font-medium">{ev.title}</span>
+                        </span>
+                        <span className="text-meta text-slate-400 tabular-nums">
+                          {ev.inscriptionCount} inscritos
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {catalog && catalog.events.length > 0 && (
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-label text-slate-700">
+                    {formatSelectionHeading(
+                      "Eventos excluidos",
+                      (filters.excludeEventIds || []).length
+                    )}
+                  </span>
+                  <div className="w-full sm:w-64">
+                    <SearchBar
+                      value={excludeEventSearch}
+                      onChange={setExcludeEventSearch}
+                      placeholder="Buscar evento"
+                    />
+                  </div>
+                </div>
+                <div className="max-h-32 overflow-y-auto space-y-1 pr-1">
+                  {filteredExcludeEvents.map((ev) => {
+                    const checked = (filters.excludeEventIds || []).includes(ev.id);
+                    return (
+                      <label
+                        key={ev.id}
+                        className="flex items-center justify-between px-2.5 py-1.5 rounded-xl hover:bg-white cursor-pointer text-label"
+                      >
+                        <span className="flex items-center gap-2 text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setFilters({
+                                ...filters,
+                                excludeEventIds: toggleArrayValue(filters.excludeEventIds, ev.id),
+                              })
+                            }
+                          />
+                          <span className="font-medium">{ev.title}</span>
+                        </span>
+                        <span className="text-meta text-slate-400 tabular-nums">
+                          {ev.inscriptionCount}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {catalog && (
+            <div className="border border-slate-200/90 rounded-2xl p-4 space-y-4">
+              <h4 className="text-title-section text-slate-900">Ubicación y profesión</h4>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <div className="text-label text-slate-600 mb-1.5">
+                    {formatSelectionHeading("Países", (filters.countries || []).length)}
+                  </div>
+                  <div className="max-h-32 overflow-y-auto border border-slate-200 rounded-xl p-2 space-y-1 bg-slate-50/50">
+                    {catalog.countries.map((country) => (
+                      <label
+                        key={country}
+                        className="flex items-center gap-2 text-label text-slate-700 cursor-pointer px-2 py-1 rounded-lg hover:bg-white"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={(filters.countries || []).includes(country)}
+                          onChange={() =>
+                            setFilters({
+                              ...filters,
+                              countries: toggleArrayValue(filters.countries, country),
+                            })
+                          }
+                        />
+                        <span className="truncate font-normal">{country}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-label text-slate-600 mb-1.5">
+                    {formatSelectionHeading("Ciudades", (filters.cities || []).length)}
+                  </div>
+                  <div className="max-h-32 overflow-y-auto border border-slate-200 rounded-xl p-2 space-y-1 bg-slate-50/50">
+                    {catalog.cities.map((city) => (
+                      <label
+                        key={city}
+                        className="flex items-center gap-2 text-label text-slate-700 cursor-pointer px-2 py-1 rounded-lg hover:bg-white"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={(filters.cities || []).includes(city)}
+                          onChange={() =>
+                            setFilters({
+                              ...filters,
+                              cities: toggleArrayValue(filters.cities, city),
+                            })
+                          }
+                        />
+                        <span className="truncate font-normal">{city}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-label text-slate-600 mb-1.5">
+                    {formatSelectionHeading("Profesiones", (filters.professions || []).length)}
+                  </div>
+                  <div className="max-h-32 overflow-y-auto border border-slate-200 rounded-xl p-2 space-y-1 bg-slate-50/50">
+                    {catalog.professions.map((prof) => (
+                      <label
+                        key={prof}
+                        className="flex items-center gap-2 text-label text-slate-700 cursor-pointer px-2 py-1 rounded-lg hover:bg-white"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={(filters.professions || []).includes(prof)}
+                          onChange={() =>
+                            setFilters({
+                              ...filters,
+                              professions: toggleArrayValue(filters.professions, prof),
+                            })
+                          }
+                        />
+                        <span className="truncate font-normal">{prof}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {catalog && (
+            <div className="border border-slate-200/90 rounded-2xl p-4 space-y-4">
+              <h4 className="text-title-section text-slate-900">Origen y etiquetas</h4>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <div className="text-label text-slate-600 mb-1.5">
+                    {formatSelectionHeading("Origen", (filters.sources || []).length)}
+                  </div>
+                  <div className="max-h-28 overflow-y-auto border border-slate-200 rounded-xl p-2 space-y-1 bg-slate-50/50">
+                    {catalog.sources.map((src) => (
+                      <label
+                        key={src}
+                        className="flex items-center gap-2 text-label text-slate-700 cursor-pointer px-2 py-1 rounded-lg hover:bg-white"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={(filters.sources || []).includes(src)}
+                          onChange={() =>
+                            setFilters({
+                              ...filters,
+                              sources: toggleArrayValue(filters.sources, src),
+                            })
+                          }
+                        />
+                        <span className="truncate font-normal">{src}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-label text-slate-600 mb-1.5">
+                    {formatSelectionHeading("Etiquetas incluidas", (filters.tags || []).length)}
+                  </div>
+                  <div className="max-h-28 overflow-y-auto border border-slate-200 rounded-xl p-2 space-y-1 bg-slate-50/50">
+                    {catalog.tags.map((tag) => (
+                      <label
+                        key={tag}
+                        className="flex items-center gap-2 text-label text-slate-700 cursor-pointer px-2 py-1 rounded-lg hover:bg-white"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={(filters.tags || []).includes(tag)}
+                          onChange={() =>
+                            setFilters({
+                              ...filters,
+                              tags: toggleArrayValue(filters.tags, tag),
+                            })
+                          }
+                        />
+                        <span className="truncate font-normal">{tag}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-label text-slate-600 mb-1.5">
+                    {formatSelectionHeading(
+                      "Etiquetas excluidas",
+                      (filters.excludeTags || []).length
+                    )}
+                  </div>
+                  <div className="max-h-28 overflow-y-auto border border-slate-200 rounded-xl p-2 space-y-1 bg-slate-50/50">
+                    {catalog.tags.map((tag) => (
+                      <label
+                        key={tag}
+                        className="flex items-center gap-2 text-label text-slate-700 cursor-pointer px-2 py-1 rounded-lg hover:bg-white"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={(filters.excludeTags || []).includes(tag)}
+                          onChange={() =>
+                            setFilters({
+                              ...filters,
+                              excludeTags: toggleArrayValue(filters.excludeTags, tag),
+                            })
+                          }
+                        />
+                        <span className="truncate font-normal">{tag}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="border border-slate-200/90 rounded-2xl p-4 space-y-4">
+            <h4 className="text-title-section text-slate-900">Actividad y fecha de alta</h4>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+              <div>
+                <div className="text-label text-slate-600 mb-1.5">Lectura de correos</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { val: "ALL", label: "Todos" },
+                      { val: "OPENED_ANY", label: "Abrió correos" },
+                      { val: "CLICKED_ANY", label: "Hizo clic" },
+                      { val: "NEVER_OPENED", label: "Sin aperturas" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.val}
+                      type="button"
+                      onClick={() => setFilters({ ...filters, engagement: opt.val })}
+                      className={pillClass((filters.engagement || "ALL") === opt.val)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <InputField
+                label="Alta desde"
+                type="date"
+                value={filters.createdAfter ? filters.createdAfter.slice(0, 10) : ""}
+                onChange={(e) =>
+                  setFilters({
+                    ...filters,
+                    createdAfter: e.target.value || undefined,
+                  })
+                }
+              />
+
+              <InputField
+                label="Alta hasta"
+                type="date"
+                value={filters.createdBefore ? filters.createdBefore.slice(0, 10) : ""}
+                onChange={(e) =>
+                  setFilters({
+                    ...filters,
+                    createdBefore: e.target.value || undefined,
+                  })
+                }
+              />
             </div>
           </div>
         </div>
-      </div>
+      </Modal>
 
       <AudiencePreviewModal
         isOpen={previewState.open}
